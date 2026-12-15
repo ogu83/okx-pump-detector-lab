@@ -9,7 +9,7 @@ The reviewer reran the suite (20 passed), read the guard, and confirmed DOGE-USD
 - in that bundle, 385,920 rows (268 instrument-days) repeat an (instrument, open_time) pair, and reused tickers appear as `NAS-USDT#OLD#1681374092968`;
 - pandas' default CSV reader turns the symbol `NAN` into a missing value.
 
-**Oguz approved SPEC.md on 2026-12-15, including Amendment A1 and N = 10,000 USDT.** Read SPEC section 1 and Amendment A1 again before you start; they define this task.
+**Oguz approved SPEC.md on 2026-12-15, including Amendment A1 and N = 1,000 USDT.** Read SPEC section 1 and Amendment A1 again before you start; they define this task.
 
 ## Task P1: fetch, build, verify and pin the development snapshot
 
@@ -25,7 +25,7 @@ No returns, no signals, no price statistics beyond the data-quality checks liste
 
 ### 1. Commit the approval first
 
-Commit the reviewer's edits to `SPEC.md` and `task_state.md`, plus this prompt, as `docs: SPEC approved by Oguz with Amendment A1 and N=10000`, before any other change.
+Commit the reviewer's edits to `SPEC.md` and `task_state.md`, plus this prompt, as `docs: SPEC approved by Oguz with Amendment A1 and N=1000`, before any other change.
 
 ### 2. Fetch (module `okx_pump.market_data`, CLI `python -m okx_pump.market_data fetch`)
 

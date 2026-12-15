@@ -4,7 +4,7 @@
 P1: Stage 0 development snapshot from OKX daily archives (docs/coding_task/agent_prompt_2.md).
 
 ## Done
-- [x] 2026-12-15: Oguz approved SPEC.md with Amendment A1 and N = 10,000 USDT.
+- [x] 2026-12-15: Oguz approved SPEC.md with Amendment A1 and N = 1,000 USDT.
 - [x] 2026-12-15: P0 reviewed PASS (20 tests; guard verified; reviewer probes found allspot bundles from 2020-01-02 and allswap from 2021-09-01; Amendment A1 drafted).
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
@@ -12,7 +12,7 @@ P1: Stage 0 development snapshot from OKX daily archives (docs/coding_task/agent
 Coding agent executes agent_prompt_2.md and writes agent_result_2.md.
 
 ## Blockers / open decisions
-- None. SPEC.md approved by Oguz 2026-12-15 (Amendment A1, N = 10,000 USDT).
+- None. SPEC.md approved by Oguz 2026-12-15 (Amendment A1, N = 1,000 USDT).
 
 ## Notes
 - Development [2020-01-01, 2023-06-01); holdout [2023-06-01, 2026-12-01) is not fetched until authorized (windows decided by Oguz 2026-12-15).

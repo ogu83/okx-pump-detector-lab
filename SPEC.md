@@ -1,6 +1,6 @@
 # SPEC: OKX Pump Detector Lab
 
-**Status: APPROVED by Oguz 2026-12-15, including Amendment A1 and N = 10,000 USDT.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
+**Status: APPROVED by Oguz 2026-12-15, including Amendment A1 and N = 1,000 USDT.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
 
 ## 0. Hypothesis
 
@@ -49,7 +49,7 @@ An instrument is eligible at minute t (the close of bar t) if:
 - the average quote volume per minute over the signal window, `q_L(t) / L`, is at least 10 * N (our order is at most a tenth of a typical surge minute);
 - the last 60 minutes contain no broken gap.
 
-**The gated run uses N = 10,000 USDT** (set by Oguz 2026-12-15). N = 1,000 and N = 100,000 are reported as informational sensitivity only, never used for selection or gates. The code takes N as a parameter.
+**The gated run uses N = 1,000 USDT** (confirmed by Oguz 2026-12-15). N = 10,000 and N = 100,000 are reported as informational sensitivity only, never used for selection or gates. The code takes N as a parameter.
 
 ## 3. Signal (fixed grid)
 
