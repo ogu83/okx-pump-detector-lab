@@ -1,6 +1,6 @@
 # SPEC: OKX Pump Detector Lab
 
-**Status: DRAFT, awaiting Oguz's approval.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
+**Status: APPROVED by Oguz 2026-12-15, including Amendment A1 and N = 10,000 USDT.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
 
 ## 0. Hypothesis
 
@@ -23,6 +23,20 @@ Two directions are tested: **continuation** (go long after a pump) and **fade** 
 
 The split is half and half by time (decided by Oguz 2026-12-15). Development is deliberately the extreme, pump-heavy era; the holdout asks whether an edge found there survives the calmer market that followed. If 1m data before some date in 2020 or 2021 cannot be obtained, P0 reports it and the development start moves to the earliest complete month (a section 1 feasibility amendment), keeping the holdout start fixed.
 
+### Amendment A1 (P0 feasibility; approved by Oguz 2026-12-15)
+
+Evidence: P0 (`docs/data-discovery.md`) plus reviewer probes of the OKX archive catalog. Daily all-instrument spot candle bundles (`allspot-candlesticks-YYYY-MM-DD.zip`) exist from the 2020-01-02 file onward. They hold every instrument that traded that day on a full 1-minute grid, delisted ones included: in the 2021-05-19 bundle, 379 of 473 USDT pairs are no longer listed today. All-swap candle and funding bundles start with the 2021-09-01 file. Swap funding has gaps (no daily funding bundle on 2021-11-15, for example). REST reaches further back for swaps, but only for instruments still listed today, which would bias the sample toward survivors. Archive file dates are UTC+8, so a file labelled D covers D-1 16:00 UTC to D 16:00 UTC.
+
+1. **Source.** OKX daily all-instrument archives are the only source of evaluation data: spot candles, swap candles and swap funding. REST is used only for verification samples.
+2. **Continuation cells (spot):** development runs from 2020-01-01 16:00 UTC (start of the first bundle) to 2023-05-31 16:00 UTC.
+3. **Fade cells (swap):** development runs from 2021-08-31 16:00 UTC to 2023-05-31 16:00 UTC. Earlier swap data exists only for survivors, and earlier funding does not exist.
+4. **Development end.** The last 8 development hours (2023-05-31 16:00 to 24:00 UTC) are unused, because the file that holds them also holds holdout hours. The holdout start (2023-06-01) does not change.
+5. **Funding gaps.** A fade event whose holding period (entry, exit] contains a funding settlement time with no recorded rate is dropped. The count of dropped events is reported per cell. Instruments are not excluded wholesale.
+6. **Roster.** The universe at each minute is built from the instruments present in the bundles, filtered as in the Instruments row above. IDs with an `#OLD#<timestamp>` suffix are earlier incarnations of a reused ticker; they are separate instruments with their own history. Instrument names are parsed as strings, never as missing values ("NAN-USDT" is a real symbol).
+7. **G6 halves.** Each cell uses the halves of its own window: spot [2020-01-01, 2021-09-15) and [2021-09-15, 2023-05-31 16:00); swap [2021-08-31 16:00, 2022-07-17) and [2022-07-17, 2023-05-31 16:00).
+
+The warm-up period from 2019-12-25 is dropped. The 7-day history rule in section 2 already delays the first possible signal to about 2020-01-09.
+
 Missing minutes: a gap of up to 5 minutes is filled as no-trade bars (OHLC = previous close, volume 0). A gap longer than 5 minutes breaks the series: no signal may use a window that crosses it, and an open trade exits at the close of the first bar after the gap.
 
 ## 2. Point-in-time eligibility
@@ -35,7 +49,7 @@ An instrument is eligible at minute t (the close of bar t) if:
 - the average quote volume per minute over the signal window, `q_L(t) / L`, is at least 10 * N (our order is at most a tenth of a typical surge minute);
 - the last 60 minutes contain no broken gap.
 
-**The gated run uses N = 1,000 USDT** (to be confirmed by Oguz when approving this SPEC). N = 10,000 and N = 100,000 are reported as informational sensitivity only, never used for selection or gates. The code takes N as a parameter.
+**The gated run uses N = 10,000 USDT** (set by Oguz 2026-12-15). N = 1,000 and N = 100,000 are reported as informational sensitivity only, never used for selection or gates. The code takes N as a parameter.
 
 ## 3. Signal (fixed grid)
 
