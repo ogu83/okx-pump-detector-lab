@@ -2,11 +2,14 @@
 
 import hashlib
 import json
+import os
 import shutil
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from errno import EACCES, EAGAIN, EDEADLK
 from itertools import chain
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -79,6 +82,29 @@ def write_json(path: Path, value):
 
 def read_json(path: Path):
     return json.loads(path.read_bytes())
+
+
+@contextmanager
+def exclusive_lock(path: Path):
+    """Serialize publishers while letting the OS release locks on interruption."""
+    with path.open("a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+
+            while True:
+                handle.seek(0)
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as exc:
+                    if exc.errno not in {EACCES, EAGAIN, EDEADLK}:
+                        raise
+                    time.sleep(1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        yield
 
 
 def checked_url(product: Product, label: date, item: dict) -> str:

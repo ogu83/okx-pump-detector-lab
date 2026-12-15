@@ -19,7 +19,7 @@ import pyarrow.csv as arrow_csv
 import pyarrow.parquet as pq
 
 from .market_data_archives import (
-    LAST_LABEL, PRODUCTS, RAW_MANIFEST, checked_url, file_window, labels, read_json, sha256, write_json,
+    LAST_LABEL, PRODUCTS, RAW_MANIFEST, checked_url, exclusive_lock, file_window, labels, read_json, sha256, write_json,
 )
 from .universe import in_universe
 
@@ -318,6 +318,15 @@ def follow_archives(raw: Path, name: str, section: dict):
 
 
 def build(raw: Path, destination: Path, follow: bool = False):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = destination.with_name(f".{destination.name}.lock")
+    with exclusive_lock(lock_path):
+        if destination.exists():
+            raise FileExistsError(f"snapshot destination already exists: {destination}")
+        _build(raw, destination, follow)
+
+
+def _build(raw: Path, destination: Path, follow: bool):
     manifest_path = raw / RAW_MANIFEST
     inventory = read_json(manifest_path)["products"] if follow else raw_inventory(raw)
     initial_manifest = None if follow else sha256(manifest_path)
@@ -330,9 +339,6 @@ def build(raw: Path, destination: Path, follow: bool = False):
             consumed[name][key] = item
             yield key, item
 
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        raise FileExistsError(f"snapshot destination already exists: {destination}")
     with TemporaryDirectory(dir=destination.parent, prefix=".stage-0-") as temp:
         output = Path(temp) / "snapshot"
         output.mkdir()

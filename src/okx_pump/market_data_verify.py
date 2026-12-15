@@ -315,7 +315,12 @@ def verify(raw: Path, output: Path, replay: Path, evidence: Path, report: Path):
     annual, samples = verify_rest(raw, output, inventory, coverage, evidence)
     funding = funding_coverage(output)
     if not replay.exists():
-        build(raw, replay)
+        try:
+            build(raw, replay)
+        except FileExistsError:
+            # A separate replay worker may have published while we waited for its lock.
+            if not (replay / "manifest.json").is_file():
+                raise
     if (snapshot_manifest(replay, raw / RAW_MANIFEST) != manifest
             or sha256(replay / "manifest.json") != sha256(output / "manifest.json")):
         raise ValueError("offline replay did not match")
