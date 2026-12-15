@@ -7,7 +7,7 @@ P0: scaffold and OKX data discovery (docs/coding_task/agent_prompt_1.md).
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Coding agent executes agent_prompt_1.md and writes agent_result_1.md.
+P0 handoff is in docs/coding_task/agent_result_1.md. Await agent_prompt_2.md and Oguz's decision on the section 1 amendment before P1.
 
 ## Blockers / open decisions
 - SPEC.md is a draft; Oguz approves it (with any P0 feasibility amendment) before P1.
