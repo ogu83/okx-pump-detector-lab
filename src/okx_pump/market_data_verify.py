@@ -314,6 +314,17 @@ def verify(raw: Path, output: Path, replay: Path, evidence: Path, report: Path):
     ranges = verify_ranges(output, coverage)
     annual, samples = verify_rest(raw, output, inventory, coverage, evidence)
     funding = funding_coverage(output)
+    result = {
+        "raw_files": count,
+        "manifest_sha256": sha256(output / "manifest.json"),
+        "output_bytes": sum(item["bytes"] for item in manifest["files"].values())
+        + (output / "manifest.json").stat().st_size,
+        "ranges": ranges, "annual": annual, "rest_seed": VERIFY_SEED, "rest": samples, "funding": funding,
+    }
+    write_json(evidence / "checks-before-replay.json", result)
+    exact = sum(sample.get("exact", 0) for sample in samples)
+    shared = sum(sample.get("common", 0) for sample in samples)
+    print(f"REST matched {exact:,}/{shared:,} shared minutes across {len(samples)} samples", flush=True)
     if not replay.exists():
         try:
             build(raw, replay)
@@ -321,14 +332,10 @@ def verify(raw: Path, output: Path, replay: Path, evidence: Path, report: Path):
             # A separate replay worker may have published while we waited for its lock.
             if not (replay / "manifest.json").is_file():
                 raise
-    if (snapshot_manifest(replay, raw / RAW_MANIFEST) != manifest
-            or sha256(replay / "manifest.json") != sha256(output / "manifest.json")):
+    replay_sha = sha256(replay / "manifest.json")
+    if snapshot_manifest(replay, raw / RAW_MANIFEST) != manifest or replay_sha != result["manifest_sha256"]:
         raise ValueError("offline replay did not match")
-    result = {"raw_files": count, "replay_files": len(manifest["files"]) + 1,
-              "manifest_sha256": sha256(output / "manifest.json"), "replay_sha256": sha256(replay / "manifest.json"),
-              "output_bytes": sum(item["bytes"] for item in manifest["files"].values()) +
-              (output / "manifest.json").stat().st_size,
-              "ranges": ranges, "annual": annual, "rest_seed": VERIFY_SEED, "rest": samples, "funding": funding}
+    result.update(replay_files=len(manifest["files"]) + 1, replay_sha256=replay_sha)
     write_json(evidence / "result.json", result)
     describe_report(report, result, coverage)
     print(f"Replay matched {result['replay_files']} files", flush=True)
