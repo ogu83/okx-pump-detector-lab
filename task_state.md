@@ -9,10 +9,10 @@ P1: Stage 0 development snapshot from OKX daily archives (docs/coding_task/agent
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Coding agent executes agent_prompt_2.md and writes agent_result_2.md.
+Review the completed P1 handoff in docs/coding_task/agent_result_2.md and the archive quality findings before authorizing any P2 work.
 
 ## Blockers / open decisions
-- None. SPEC.md approved by Oguz 2026-12-15 (Amendment A1, N = 1,000 USDT).
+- The approved archives omit swap currency volumes throughout development and spot quote volume from 2021-08-31 16:00 UTC onward. REST showed substantial discrepancies on the sampled days. Stage 0 data suitability awaits review.
 
 ## Notes
 - Development [2020-01-01, 2023-06-01); holdout [2023-06-01, 2026-12-01) is not fetched until authorized (windows decided by Oguz 2026-12-15).
@@ -28,3 +28,4 @@ Coding agent executes agent_prompt_2.md and writes agent_result_2.md.
 - Acquisition completed with 2,414 pinned ZIPs totaling 20,257,330,604 bytes. All scheduled candle ZIPs were available. The 108 funding gaps came from the catalog, and the CDN served every listed file. The primary build and independent offline replay are running.
 - Primary snapshot manifest SHA-256 is f7dad6b5c1cdf6d68748f38c977e6408a6b53acde634a182047f59ccca1032ab. All 113,426,870 swap bars lack both currency-volume fields. Spot quote volume is present through 2021-08-31 15:59 UTC and missing in all 463,480,909 rows from 16:00 UTC through the development cutoff. Retained nulls for review. Full replay and REST checks are pending.
 - The primary verifier rehashed all 2,414 ZIPs. Current listTime can postdate archive bars under the same live ID, so the seeded comparison uses exact archive/live ID membership for all years.
+- Completed P1 acquisition, build and verification. The offline replay matched all 68 files. REST matched 2,880 of 25,920 shared minutes exactly on OHLC and both volumes. Funding coverage uses the published one-minute assessment window while preserving source timestamps.
