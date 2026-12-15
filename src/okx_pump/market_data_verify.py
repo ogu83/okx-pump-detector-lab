@@ -193,6 +193,16 @@ def slot_ranges(stamps):
     return [[iso(first), iso(last), (last - first) // FUNDING_INTERVAL + 1] for first, last in spans]
 
 
+def match_funding_slots(expected, observed):
+    """Assign at most one settlement to each nominal slot within OKX's one-minute assessment window."""
+    matched = {}
+    for stamp in sorted(observed):
+        slot = stamp // FUNDING_INTERVAL * FUNDING_INTERVAL
+        if slot in expected and stamp - slot <= MINUTE_MS:
+            matched.setdefault(slot, stamp)
+    return matched
+
+
 def funding_coverage(output):
     roster = pq.read_table(output / "roster.parquet", filters=[("product", "=", "swap_candles")])
     bounds = {row["inst_id"]: (row["first_open_time"], row["last_open_time"]) for row in roster.to_pylist()}
@@ -203,17 +213,18 @@ def funding_coverage(output):
         first_slot = -(-first // FUNDING_INTERVAL) * FUNDING_INTERVAL
         expected = set(range(first_slot, last + MINUTE_MS, FUNDING_INTERVAL))
         observed = set(funding.filter(pc.equal(funding["inst_id"], inst))["funding_time"].to_pylist())
-        missing, outside = expected - observed, observed - expected
+        matched = match_funding_slots(expected, observed)
+        missing, outside = expected - matched.keys(), observed.difference(matched.values())
         to_month = lambda ms: utc_date(ms).strftime("%Y-%m")
         expected_counts = Counter(map(to_month, expected))
         observed_counts = Counter(map(to_month, observed))
-        on_schedule = Counter(map(to_month, expected & observed))
+        matched_counts = Counter(map(to_month, matched))
         months = sorted(expected_counts.keys() | observed_counts.keys())
         result[inst] = {
             "months": {month: {"expected": expected_counts[month], "present": observed_counts[month],
-                               "on_schedule": on_schedule[month]} for month in months},
+                               "matched_slots": matched_counts[month]} for month in months},
             "missing_nominal_slots": slot_ranges(missing),
-            "off_grid_or_outside_candle_life": list(map(iso, sorted(outside))),
+            "outside_matched_slots": list(map(iso, sorted(outside))),
         }
     return result
 
@@ -274,7 +285,8 @@ def describe_report(report, result, coverage):
                   "[OKX candle field definitions](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-candlesticks-history)",
                   "", "## Funding", "",
                   "Cells give present / nominal scheduled settlements. Expected slots use the 00:00, 08:00 and 16:00 UTC "
-                  "cadence during the observed candle life inside development. Off-schedule times are reported separately. "
+                  "cadence during the observed candle life inside development. Each slot accepts one assessment within "
+                  "60 seconds after its scheduled time. The original archive timestamps are retained. "
                   "Historical per-instrument schedule changes were not independently reconstructed. "
                   "[OKX funding schedule](https://www.okx.com/help/perps-funding-fee-mechanism)",
                   "", "| UTC month | " + " | ".join(FUNDING_SWAPS) + " |",
@@ -287,9 +299,9 @@ def describe_report(report, result, coverage):
         lines.extend(["", f"### {inst}", ""])
         for first, last, count in stats["missing_nominal_slots"]:
             lines.append(f"- Missing nominal UTC slots {first} to {last} ({count}).")
-        for stamp in stats["off_grid_or_outside_candle_life"]:
-            lines.append(f"- Observed outside the nominal UTC schedule or candle life at {stamp}.")
-        if not (stats["missing_nominal_slots"] or stats["off_grid_or_outside_candle_life"]):
+        for stamp in stats["outside_matched_slots"]:
+            lines.append(f"- Settlement outside the matched assessment windows at {stamp} UTC.")
+        if not (stats["missing_nominal_slots"] or stats["outside_matched_slots"]):
             lines.append("All observed funding times agree with the nominal schedule.")
     lines.extend(["", "## Missing input files", ""])
     for name, stats in coverage.items():
