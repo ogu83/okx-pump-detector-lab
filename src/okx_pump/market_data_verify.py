@@ -153,9 +153,9 @@ def verify_rest(raw, output, inventory, coverage, evidence):
     try:
         for name, counts in SAMPLE_COUNTS.items():
             product = PRODUCTS[name]
-            live = {row["instId"]: int(row.get("listTime") or 0) for row in client.instruments(product.kind)
+            live = {row["instId"] for row in client.instruments(product.kind)
                     if row.get("state") == "live" and in_universe(row)}
-            annual[name] = {year: {"ids": len(ids), "not_live": len(set(ids) - live.keys())}
+            annual[name] = {year: {"ids": len(ids), "not_live": len(set(ids) - live)}
                             for year, ids in coverage[name]["yearly_instrument_ids"].items()}
             for year, count in zip(range(product.first.year, LAST_LABEL.year + 1), counts, strict=True):
                 files = inventory[name]["files"]
@@ -163,11 +163,10 @@ def verify_rest(raw, output, inventory, coverage, evidence):
                 rng.shuffle(days)
                 selected_days = 0
                 for label in days:
-                    start, _ = file_window(label)
                     item = files[label.isoformat()]
                     rows = read_bundle(raw / name / item["filename"])
-                    eligible = sorted(inst for inst in pc.unique(rows["instrument_name"]).to_pylist()
-                                      if inst in live and 0 < live[inst] <= start)
+                    # Current listTime can postdate archived bars under the same ID.
+                    eligible = sorted(set(pc.unique(rows["instrument_name"]).to_pylist()) & live)
                     if not eligible:
                         continue
                     inst = rng.choice(eligible)
@@ -250,8 +249,8 @@ def describe_report(report, result, coverage):
         for year, counts in years.items():
             lines.append(f"| {name} | {year} | {counts['ids']:,} | {counts['not_live']:,} |")
     lines.extend(["", "## REST sample", "",
-                  f"Seed {VERIFY_SEED}. Dates were shuffled by calendar file year before sampling one live instrument "
-                  "listed before the file start per selected date. The displayed open time and amount comparison "
+                  f"Seed {VERIFY_SEED}. Dates were shuffled by calendar file year before sampling one instrument "
+                  "with an exact archived ID in the current live inventory per selected date. The open time and amount comparison "
                   "uses exact decimals from the original source fields. Parquet projections were checked as float64.",
                   "", "| Product | UTC+8 file label | Instrument | Archive rows | REST rows | Shared minutes | Exact OHLC and both volumes |",
                   "| --- | --- | --- | ---: | ---: | ---: | ---: |"])
