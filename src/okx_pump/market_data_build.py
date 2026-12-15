@@ -2,6 +2,7 @@
 
 import csv
 import re
+import time
 from collections import Counter
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -222,7 +223,7 @@ def writer(path: Path, schema: pa.Schema):
     return pq.ParquetWriter(path, schema, compression="zstd", compression_level=1)
 
 
-def candle_days(raw, output, name, files, conflict_writer):
+def candle_days(raw, output, name, items, total, conflict_writer):
     roster = {}
     annual = {}
     metrics = Counter()
@@ -230,7 +231,7 @@ def candle_days(raw, output, name, files, conflict_writer):
     open_month = None
     months = ExitStack()
     try:
-        for index, (key, item) in enumerate(sorted(files.items()), 1):
+        for index, (key, item) in enumerate(items, 1):
             label = date.fromisoformat(key)
             start, end = file_window(label)
             try:
@@ -284,8 +285,8 @@ def candle_days(raw, output, name, files, conflict_writer):
                                                               CANDLE_SCHEMA))
                     open_month = month
                 month_writer.write_table(partition)
-            if index % 100 == 0 or index == len(files):
-                print(f"Build {name}: {index}/{len(files)}", flush=True)
+            if index % 100 == 0 or index == total:
+                print(f"Build {name}: {index}/{total}", flush=True)
             worst = sorted(worst)[:20]
     finally:
         months.close()
@@ -298,38 +299,74 @@ def candle_days(raw, output, name, files, conflict_writer):
     }
 
 
-def build(raw: Path, destination: Path):
-    inventory = raw_inventory(raw)
+def follow_archives(raw: Path, name: str, section: dict):
+    """Yield only archives already published to the atomic raw manifest."""
+    for label in labels(PRODUCTS[name].first, LAST_LABEL):
+        key = label.isoformat()
+        while True:
+            item = section["files"].get(key)
+            if item is not None:
+                checked_url(PRODUCTS[name], label, item)
+                if item["label"] != key:
+                    raise ValueError(f"wrong raw label in manifest for {name} {label}")
+                yield key, item
+                break
+            if key in section["missing_catalog"] or key in section["unavailable_cdn"]:
+                break
+            time.sleep(1)
+            section = read_json(raw / RAW_MANIFEST)["products"][name]
+
+
+def build(raw: Path, destination: Path, follow: bool = False):
+    manifest_path = raw / RAW_MANIFEST
+    inventory = read_json(manifest_path)["products"] if follow else raw_inventory(raw)
+    initial_manifest = None if follow else sha256(manifest_path)
+    consumed = {name: {} for name in PRODUCTS}
+
+    def items(name):
+        section = inventory[name]
+        source = follow_archives(raw, name, section) if follow else sorted(section["files"].items())
+        for key, item in source:
+            consumed[name][key] = item
+            yield key, item
+
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
         raise FileExistsError(f"snapshot destination already exists: {destination}")
-    initial_manifest = sha256(raw / RAW_MANIFEST)
     with TemporaryDirectory(dir=destination.parent, prefix=".stage-0-") as temp:
         output = Path(temp) / "snapshot"
         output.mkdir()
-        coverage = {name: {"missing_catalog": section["missing_catalog"],
-                           "unavailable_cdn": section["unavailable_cdn"]}
-                    for name, section in inventory.items()}
+        coverage = {}
         roster = []
         with writer(output / "conflicts.parquet", CONFLICT_SCHEMA.append(pa.field("product", pa.string()))) as sink:
             for name in ("spot_candles", "swap_candles"):
-                entries, stats = candle_days(raw, output, name, inventory[name]["files"], sink)
+                product = PRODUCTS[name]
+                total = (LAST_LABEL - product.first).days + 1 - len(inventory[name]["missing_catalog"])
+                entries, stats = candle_days(raw, output, name, items(name), total, sink)
                 roster.extend(entries)
-                coverage[name].update(stats)
+                coverage[name] = stats
         pq.write_table(pa.Table.from_pylist(roster, schema=ROSTER_SCHEMA), output / "roster.parquet", compression="zstd")
         funding_stats = Counter()
         with writer(output / "funding.parquet", FUNDING_SCHEMA) as sink:
-            for key, item in sorted(inventory["swap_funding"]["files"].items()):
+            for key, item in items("swap_funding"):
                 table, stats = clean_funding(read_bundle(raw / "swap_funding" / item["filename"]),
                                              date.fromisoformat(key))
                 funding_stats.update(stats)
                 funding_stats["settlements"] += len(table)
                 if len(table):
                     sink.write_table(table)
-        coverage["swap_funding"].update(funding_stats)
+        coverage["swap_funding"] = dict(funding_stats)
+        before_finalize = sha256(manifest_path)
+        final_inventory = raw_inventory(raw)
+        for name, section in final_inventory.items():
+            if consumed[name] != section["files"]:
+                raise ValueError(f"raw files changed during build for {name}")
+            coverage[name].update(missing_catalog=section["missing_catalog"], unavailable_cdn=section["unavailable_cdn"])
         write_json(output / "coverage.json", coverage)
-        manifest = snapshot_manifest(output, raw / RAW_MANIFEST)
-        if manifest["raw_manifest_sha256"] != initial_manifest:
+        manifest = snapshot_manifest(output, manifest_path)
+        if manifest["raw_manifest_sha256"] != before_finalize or (
+            initial_manifest is not None and initial_manifest != before_finalize
+        ):
             raise ValueError("raw manifest changed during build")
         write_json(output / "manifest.json", manifest)
         output.rename(destination)

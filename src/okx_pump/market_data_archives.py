@@ -66,7 +66,15 @@ def sha256(path: Path) -> str:
 def write_json(path: Path, value):
     temporary = path.with_suffix(".tmp")
     temporary.write_bytes((json.dumps(value, indent=2, sort_keys=True) + "\n").encode("utf-8"))
-    temporary.replace(path)
+    for attempt in range(5):
+        try:
+            temporary.replace(path)
+            break
+        except PermissionError:
+            if attempt == 4:
+                raise
+            # A concurrent reader can briefly hold a Windows sharing lock.
+            time.sleep(0.05 * 2**attempt)
 
 
 def read_json(path: Path):
