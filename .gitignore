@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.venv/
+*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
+.claude/settings.local.json
+CLAUDE.local.md
+data/
+runs/
+*.parquet
+*.db
+*.log

@@ -1,0 +1,16 @@
+# Task State
+
+## Current task
+P0: scaffold and OKX data discovery (docs/coding_task/agent_prompt_1.md).
+
+## Done
+- [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
+
+## Next step
+Coding agent executes agent_prompt_1.md and writes agent_result_1.md.
+
+## Blockers / open decisions
+- SPEC.md is a draft; Oguz approves it (with any P0 feasibility amendment) before P1.
+
+## Notes
+- Development [2020-01-01, 2023-06-01); holdout [2023-06-01, 2026-12-01) is not fetched until authorized (windows decided by Oguz 2026-12-15).

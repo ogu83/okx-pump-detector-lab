@@ -1,0 +1,106 @@
+# SPEC: OKX Pump Detector Lab
+
+**Status: DRAFT, awaiting Oguz's approval.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
+
+## 0. Hypothesis
+
+H1: On OKX, a minute-level price-and-volume surge (binancePump-style signal) is followed by a move large enough that a trader who reacts one minute late, pays taker fees and realistic slippage, still earns a positive mean return per event, better than random entries on the same instruments.
+
+Two directions are tested: **continuation** (go long after a pump) and **fade** (short the perpetual after a pump). Dump signals are out of scope.
+
+## 1. Data and windows
+
+| Item | Value |
+|---|---|
+| Venue | OKX, public unsigned endpoints and public archives only |
+| Instruments | USDT spot pairs (for continuation) and USDT-margined perpetual swaps (for fade). Exclude stablecoin bases (USDC, DAI, FDUSD, TUSD, USDE, PYUSD, USDP, EURT and any base with "USD" in its symbol) and leveraged tokens |
+| Delisted | Included for the time they traded, if the data exists (no survivorship bias) |
+| Bars | 1-minute candles: open time, OHLC, base volume, quote volume |
+| Funding | Realized funding settlements for the swaps |
+| Warm-up | 2019-12-25 to 2020-01-01 (features only) |
+| Development | [2020-01-01, 2023-06-01) UTC: the extreme era (DeFi summer, 2021 meme and NFT mania, LUNA and FTX collapses) |
+| Holdout | [2023-06-01, 2026-12-01) UTC, about the same length; **not fetched** until the holdout is authorized |
+
+The split is half and half by time (decided by Oguz 2026-12-15). Development is deliberately the extreme, pump-heavy era; the holdout asks whether an edge found there survives the calmer market that followed. If 1m data before some date in 2020 or 2021 cannot be obtained, P0 reports it and the development start moves to the earliest complete month (a section 1 feasibility amendment), keeping the holdout start fixed.
+
+Missing minutes: a gap of up to 5 minutes is filled as no-trade bars (OHLC = previous close, volume 0). A gap longer than 5 minutes breaks the series: no signal may use a window that crosses it, and an open trade exits at the close of the first bar after the gap.
+
+## 2. Point-in-time eligibility
+
+The position size is a parameter, **N** (USDT notional per trade). The liquidity rule scales with it, so the market is at least 10 times larger than our order (decided by Oguz 2026-12-15).
+
+An instrument is eligible at minute t (the close of bar t) if:
+- it has at least 10,080 bars (7 days) of history before t;
+- its quote volume over the trailing 24 hours, (t - 24h, t], is at least 10 * N * 1440 / 60, i.e. 240 * N (on average, each hour trades at least 10 times our order);
+- the average quote volume per minute over the signal window, `q_L(t) / L`, is at least 10 * N (our order is at most a tenth of a typical surge minute);
+- the last 60 minutes contain no broken gap.
+
+**The gated run uses N = 1,000 USDT** (to be confirmed by Oguz when approving this SPEC). N = 10,000 and N = 100,000 are reported as informational sensitivity only, never used for selection or gates. The code takes N as a parameter.
+
+## 3. Signal (fixed grid)
+
+At the close of minute t, for lookback L:
+- `r_L(t) = close_t / close_{t-L} - 1`
+- `q_L(t)` = quote volume summed over bars (t-L, t]
+- `B_L(t)` = median of `q_L` over the non-overlapping L-minute windows that end at t-L, t-2L, ... back to t - 7d (all strictly before the current window). If `B_L(t) = 0`, no signal.
+
+**Pump signal:** `r_L(t) >= theta` and `q_L(t) >= 5 * B_L(t)`, on an eligible instrument.
+
+**Cooldown:** after a signal in a cell, the same instrument cannot signal again in that cell for 120 minutes.
+
+Grid: `L in {5, 15}` minutes, `theta in {0.05, 0.10}`, holding `H in {15, 60}` minutes, direction in {continuation on spot, fade on swap}. **16 cells.**
+
+## 4. Trade model (per event, unit notional)
+
+- Signal at the close of bar t. **Entry at the close of bar t+1** (one full minute of reaction). **Exit at the close of bar t+1+H**, or earlier only as the gap rule in section 1 requires.
+- Slippage per side: `s = max(0.0010, 0.25 * (high - low) / close)` of the fill bar. It is adverse:
+  - long: `Pe' = Pe * (1 + s_e)`, `Px' = Px * (1 - s_x)`, `gross = Px'/Pe' - 1`;
+  - short: `Pe' = Pe * (1 - s_e)`, `Px' = Px * (1 + s_x)`, `gross = 1 - Px'/Pe'`.
+- Taker fee per side: 0.0010 spot, 0.0005 swap. `net = gross - 2 * fee + funding`.
+- Funding (swap only): sum of realized rates for settlements in (entry time, exit time]; a short receives `+rate`.
+- An event whose exit would fall at or after the development end is dropped.
+- Events on different instruments may overlap in time; each is weighted equally. Report the maximum number of concurrent open events.
+- Informational sensitivity only, never used for selection or gates: slippage factor 0.10 and 0.50 instead of 0.25.
+
+## 5. Metrics (per cell)
+
+n events; mean, median and total net; hit rate; maximum concurrency; share of total net from the single best base asset; **day-block bootstrap** 95% lower bound of the mean (resample whole UTC days of events with replacement, 10,000 resamples, seed `20261215`, percentile method).
+
+## 6. Random-entry baseline
+
+For seed `s` in `202612150000 .. 202612150999` and each event e of the cell (instrument i, signal time t): draw a minute t' uniformly from [t - 7d, t + 7d] on instrument i among minutes that are eligible (section 2), at least 120 minutes away from every signal of that cell on i, and whose entry and exit bars lie inside the development window. Apply the same direction, H and costs. A seed's score is the mean net over its draws. If an event has no valid t', it is dropped from that seed and the count is reported.
+
+The cell **beats** a seed if its mean net is strictly greater than the seed's mean.
+
+## 7. Selection and development gates
+
+**Selection:** among cells with n >= 200, pick the highest bootstrap lower bound. Ties go to the higher mean, then the lower theta, then the shorter L, then the shorter H, then continuation before fade.
+
+The selected cell passes Stage 1 only if **all** hold:
+- G1: n >= 200;
+- G2: mean net > 0;
+- G3: bootstrap 95% lower bound > 0;
+- G4: beats at least 951 of 1,000 random seeds;
+- G5: total net > 0 and no single base asset contributes more than 25% of it;
+- G6: mean net > 0 in each half of development ([2020-01-01, 2021-09-15) and [2021-09-15, 2023-06-01)).
+
+**Budget:** one development round. If no cell has n >= 200 or the selected cell fails any gate, the verdict is `Stage 1 FAIL`, final. If it passes, Oguz decides whether to fetch and score the holdout.
+
+## 8. Holdout gate (only if Stage 1 passes and Oguz authorizes)
+
+The selected cell, unchanged, scored once on the holdout: n >= 100, mean net > 0, bootstrap lower bound > 0, beats at least 951 of 1,000 seeds (`202612151000 .. 202612151999`), G5 as above. Then Stage 2 (live websocket recording and paper trading, see IDEA.md) needs its own spec.
+
+## 9. Engineering requirements
+
+- Python 3.11 package `okx_pump` under `src/`, a CLI per module, pytest with hand-computed synthetic fixtures for every formula above (signal, baseline median, cooldown, gaps, slippage, fees, funding, bootstrap, random placement, selection, gates).
+- Snapshots pinned by SHA-256 manifest; evaluation output replays byte for byte offline.
+- The development evaluator must refuse any bar with open time >= 2023-06-01, independently of the snapshot contents.
+
+## 10. Work plan
+
+| Task | What | Needs |
+|---|---|---|
+| P0 | Scaffold; data discovery report (archives, depth, delisted, rate limits, storage, fetch-time estimate). No candle data in the holdout window and no returns. | this draft |
+| P1 | Stage 0: fetch, verify and pin the development snapshot | Oguz approval of SPEC (with any P0 amendment) |
+| P2 | Signal, trade model, baseline, bootstrap, gates on synthetic fixtures only | P1 pass |
+| P3 | The single development run plus an offline replay | P2 pass, reviewer authorization |
