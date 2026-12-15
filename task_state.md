@@ -14,3 +14,9 @@ Coding agent executes agent_prompt_1.md and writes agent_result_1.md.
 
 ## Notes
 - Development [2020-01-01, 2023-06-01); holdout [2023-06-01, 2026-12-01) is not fetched until authorized (windows decided by Oguz 2026-12-15).
+
+## P0 progress
+- Baseline committed as 5c99f63. Python 3.11 environment created, and the first guard and universe tests failed on the missing modules as expected.
+- Guard and universe tests passed before the first OKX data probe. Discovery records API responses and request bounds under ignored data/discovery/.
+- Observed 300-row candle pages and a 2020 REST reach for five samples. Two dated ZIPs were downloaded, hashed and reused from cache. The March funding ZIP and archive catalog show funding is unavailable for parts of development. XCH trade aggregation agreed exactly on all 1,432 traded minutes.
+- Completed candle boundaries and bulk catalog checks. The public archive catalog lists older files than the landing page advertises. Reported the observed costs and limits in docs/data-discovery.md.
