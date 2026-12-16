@@ -1,9 +1,10 @@
 # Task State
 
 ## Current task
-P1b: A2 volume layer, ctVal pinning and inference, snapshot v2 (docs/coding_task/agent_prompt_3.md).
+P1b stopped at the A2 inference gate. Reviewer to inspect docs/coding_task/agent_result_3.md; Oguz decides the next step.
 
 ## Done
+- [x] 2026-12-16: P1b verified all 2,414 raw ZIP hashes, pinned one public SWAP instruments response, checked 10 listed swaps against REST (995/995 nonzero minutes), and evaluated the frozen turnover-ratio rule on all 84 listed swaps with spot overlap (60 hits, 24 misses). No rule qualifies, so stopped before v2 build per A2.
 - [x] 2026-12-16: Oguz approved Amendment A2 (typical-price quote volume; swap ctVal published or inferred with a zero-miss rule).
 - [x] 2026-12-16: P1 reviewed PASS on acquisition and pinning (32 tests; manifest f7dad6b5...a032ab replayed). Reviewer float check: archive OHLC matches REST 200/200; swap snapshot volume columns are null and must be rebuilt.
 - [x] 2026-12-15: Oguz approved SPEC.md with Amendment A1 and N = 1,000 USDT.
@@ -11,7 +12,7 @@ P1b: A2 volume layer, ctVal pinning and inference, snapshot v2 (docs/coding_task
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Agent executes agent_prompt_3.md; reviewer reviews agent_result_3.md. If no ctVal rule qualifies, the exclusion of 82 swap IDs (45% of swap bars) goes to Oguz before P3.
+Reviewer reviews agent_result_3.md. The failed inference gate and 82 unlisted swap IDs (44.65% of swap bars) go to Oguz for a decision before any v2 build or P3.
 
 ## Blockers / open decisions
 - None until P1b reports the ctVal inference result.
