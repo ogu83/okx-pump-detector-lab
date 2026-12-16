@@ -1,9 +1,10 @@
 # Task State
 
 ## Current task
-P2b fixes complete; reviewer to inspect docs/coding_task/agent_result_6.md. P3 still requires reviewer authorization.
+P3: the single development run on snapshot v2, replay and informational sensitivities (docs/coding_task/agent_prompt_7.md). Verdict is final.
 
 ## Done
+- [x] 2026-12-16: P2b reviewed PASS (60 tests). Reviewer independent trade reference matched trade_arrays on 24,720 comparisons (0 validity mismatches, max diff 1.7e-18). P3 authorized by the reviewer per SPEC section 10.
 - [x] 2026-12-16: P2b F1-F3 committed as c5da27c. Tests: 60 passed. Vectorized trades matched the scalar reference on 4,816 minute/configuration cases. Realistic synthetic month: 142.88 s; context-adjusted P3 projection 1.47 h. No real snapshot evaluated.
 - [x] 2026-12-16: P2 reviewed NOT READY (55 tests). Reviewer reproduced C5 boundary errors (3 of 3 cases wrong) and timed the baseline at 0.38 s per event per cell. C5 sharpened in SPEC (close times, records dated at their slot).
 - [x] 2026-12-16: P2 engine committed as fb6f9e5 and exact-time baseline correction as a3d17e0. Synthetic-only tests: 55 passed. One-month 650-ID, 43,000-minute benchmark: 96.69 s with 1,000 baseline seeds; context-adjusted 41-month projection 3.30 h. No real snapshot evaluated.
@@ -21,7 +22,7 @@ P2b fixes complete; reviewer to inspect docs/coding_task/agent_result_6.md. P3 s
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Reviewer reviews agent_result_6.md; P3 remains gated until separately authorized.
+Agent executes agent_prompt_7.md; reviewer verifies agent_result_7.md (replay, recompute of the selected cell where feasible) and reports the verdict to Oguz.
 
 ## Blockers / open decisions
 - None.
