@@ -1,9 +1,10 @@
 # Task State
 
 ## Current task
-P2 synthetic evaluation engine implemented; reviewer to inspect docs/coding_task/agent_result_5.md. P3 requires reviewer authorization.
+P2b: engine fixes F1 funding timing, F2 vectorized baseline and realistic timing, F3 fade end-to-end (docs/coding_task/agent_prompt_6.md).
 
 ## Done
+- [x] 2026-12-16: P2 reviewed NOT READY (55 tests). Reviewer reproduced C5 boundary errors (3 of 3 cases wrong) and timed the baseline at 0.38 s per event per cell. C5 sharpened in SPEC (close times, records dated at their slot).
 - [x] 2026-12-16: P2 engine committed as fb6f9e5 and exact-time baseline correction as a3d17e0. Synthetic-only tests: 55 passed. One-month 650-ID, 43,000-minute benchmark: 96.69 s with 1,000 baseline seeds; context-adjusted 41-month projection 3.30 h. No real snapshot evaluated.
 - [x] 2026-12-16: reviewer added SPEC section 9a clarifications C1 to C10 (mechanics only, no number changed), before any signal or return.
 - [x] 2026-12-16: P1c reviewed PASS (41 tests; v2 manifest b350b892...637300 replayed; reviewer recount of no-pair swap minutes 1,781,631 exact; spot quote volume hand-checked).
@@ -19,7 +20,7 @@ P2 synthetic evaluation engine implemented; reviewer to inspect docs/coding_task
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Reviewer reviews agent_result_5.md and authorizes P3 separately if P2 passes. Do not run signals or returns on the real v2 snapshot before that authorization.
+Agent executes agent_prompt_6.md; reviewer reviews agent_result_6.md, then authorizes P3 if F1 to F3 are closed and the projection is at most 6 h.
 
 ## Blockers / open decisions
 - None.
