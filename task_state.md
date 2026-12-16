@@ -4,6 +4,7 @@
 P1c: snapshot v2 under Amendments A2 and A3 (docs/coding_task/agent_prompt_4.md).
 
 ## Done
+- [x] 2026-12-16: P1c A3 builder, minute-presence pairer, verifier and synthetic tests implemented in 56b4272; 40 tests pass. Full raw build and replay are in progress.
 - [x] 2026-12-16: Oguz approved Amendment A3 (no ctVal; swap surge on contracts; swap liquidity from same-base spot quote volume).
 - [x] 2026-12-16: P1b reviewed PASS as a correct stop (ctVal rule 60/84; reviewer reproduced the BTC tenfold miss).
 - [x] 2026-12-16: P1b verified all 2,414 raw ZIP hashes, pinned one public SWAP instruments response, checked 10 listed swaps against REST (995/995 nonzero minutes), and evaluated the frozen turnover-ratio rule on all 84 listed swaps with spot overlap (60 hits, 24 misses). No rule qualifies, so stopped before v2 build per A2.

@@ -37,7 +37,7 @@ def build_v2(raw: Path, previous: Path, destination: Path):
             for name, schema in (("spot_candles", SPOT_SCHEMA), ("swap_candles", SWAP_SCHEMA)):
                 items = sorted(inventory[name]["files"].items())
                 _, stats = candle_days(raw, output, name, items, len(items), conflicts,
-                                       cleaner=clean_v2, schema=schema)
+                                       cleaner=clean_v2, schema=schema, workers=4)
                 stats.update(missing_catalog=inventory[name]["missing_catalog"],
                              unavailable_cdn=inventory[name]["unavailable_cdn"])
                 coverage[name] = stats

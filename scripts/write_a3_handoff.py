@@ -15,7 +15,8 @@ def main():
     no_pair = [(key, value["bars"]) for key, value in by_id.items() if not value["paired"]]
     lines = ["# Agent result 4: P1c snapshot v2", "",
              "Commits: see the P1c implementation commit in git history.",
-             "Tests: 39 passed. Raw ZIPs were rehashed against the manifest before each build.",
+             "Tests: 40 passed. Raw ZIPs were rehashed against the manifest before each build.",
+             "P1b declared one inference rule although A2 permitted up to three; the rule failed and A3 supersedes ctVal inference.",
              f"v2 manifest SHA-256: `{result['manifest_sha256']}`. Offline replay: "
              f"`{result['replay_sha256']}`; {result['files']} files matched byte for byte.",
              "Funding, roster and conflicts were copied from v1 and pinned by their hashes in the v2 manifest.", "",

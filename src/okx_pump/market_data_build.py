@@ -4,6 +4,8 @@ import csv
 import re
 import time
 from collections import Counter
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -223,7 +225,38 @@ def writer(path: Path, schema: pa.Schema):
     return pq.ParquetWriter(path, schema, compression="zstd", compression_level=1)
 
 
-def candle_days(raw, output, name, items, total, conflict_writer, cleaner=clean_candles, schema=CANDLE_SCHEMA):
+def loaded_days(raw, name, items, cleaner, workers):
+    def load(pair):
+        key, item = pair
+        label = date.fromisoformat(key)
+        try:
+            day = cleaner(read_bundle(raw / name / item["filename"]), PRODUCTS[name].kind, label)
+        except (ValueError, pa.ArrowException) as exc:
+            raise ValueError(f"{name} {label}: {exc}") from exc
+        return key, item, day
+
+    if workers == 1:
+        for pair in items:
+            yield load(pair)
+        return
+    source = iter(items)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending = deque()
+        for _ in range(workers):
+            try:
+                pending.append(pool.submit(load, next(source)))
+            except StopIteration:
+                break
+        while pending:
+            yield pending.popleft().result()
+            try:
+                pending.append(pool.submit(load, next(source)))
+            except StopIteration:
+                pass
+
+
+def candle_days(raw, output, name, items, total, conflict_writer, cleaner=clean_candles,
+                schema=CANDLE_SCHEMA, workers=1):
     roster = {}
     annual = {}
     metrics = Counter()
@@ -231,13 +264,9 @@ def candle_days(raw, output, name, items, total, conflict_writer, cleaner=clean_
     open_month = None
     months = ExitStack()
     try:
-        for index, (key, item) in enumerate(items, 1):
+        for index, (key, item, day) in enumerate(loaded_days(raw, name, items, cleaner, workers), 1):
             label = date.fromisoformat(key)
             start, end = file_window(label)
-            try:
-                day = cleaner(read_bundle(raw / name / item["filename"]), PRODUCTS[name].kind, label)
-            except (ValueError, pa.ArrowException) as exc:
-                raise ValueError(f"{name} {label}: {exc}") from exc
             bars = day.bars
             metrics.update(bars=len(bars), instrument_days=len(day.instruments),
                            exact_duplicate_rows=day.exact_duplicates, conflict_minutes=len(day.conflicts),

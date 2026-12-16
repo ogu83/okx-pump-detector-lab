@@ -6,6 +6,7 @@ import numpy as np
 
 from okx_pump.market_data_archives import file_window
 from okx_pump.market_data_build import CANDLE_FIELDS
+from okx_pump import market_data_build
 from okx_pump.market_data_v2 import clean_v2, grouped_times, pair_intervals, pair_month
 
 
@@ -59,3 +60,11 @@ def test_grouped_times_arrow_chunks():
     grouped = grouped_times(table)
     assert grouped["X"].tolist() == [0, 120_000]
     assert grouped["Y"].tolist() == [60_000]
+
+
+def test_bounded_prefetch_keeps_archive_order(monkeypatch, tmp_path):
+    monkeypatch.setattr(market_data_build, "read_bundle", lambda path: path.name)
+    items = [(f"2021-09-0{i}", {"filename": f"{i}.zip"}) for i in (1, 2, 3)]
+    rows = list(market_data_build.loaded_days(tmp_path, "spot_candles", items,
+                                              lambda source, kind, label: source, workers=2))
+    assert [row[2] for row in rows] == ["1.zip", "2.zip", "3.zip"]
