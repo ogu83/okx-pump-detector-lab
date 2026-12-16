@@ -1,9 +1,11 @@
 # Task State
 
 ## Current task
-P1b stopped at the A2 inference gate. Reviewer to inspect docs/coding_task/agent_result_3.md; Oguz decides the next step.
+P1c: snapshot v2 under Amendments A2 and A3 (docs/coding_task/agent_prompt_4.md).
 
 ## Done
+- [x] 2026-12-16: Oguz approved Amendment A3 (no ctVal; swap surge on contracts; swap liquidity from same-base spot quote volume).
+- [x] 2026-12-16: P1b reviewed PASS as a correct stop (ctVal rule 60/84; reviewer reproduced the BTC tenfold miss).
 - [x] 2026-12-16: P1b verified all 2,414 raw ZIP hashes, pinned one public SWAP instruments response, checked 10 listed swaps against REST (995/995 nonzero minutes), and evaluated the frozen turnover-ratio rule on all 84 listed swaps with spot overlap (60 hits, 24 misses). No rule qualifies, so stopped before v2 build per A2.
 - [x] 2026-12-16: Oguz approved Amendment A2 (typical-price quote volume; swap ctVal published or inferred with a zero-miss rule).
 - [x] 2026-12-16: P1 reviewed PASS on acquisition and pinning (32 tests; manifest f7dad6b5...a032ab replayed). Reviewer float check: archive OHLC matches REST 200/200; swap snapshot volume columns are null and must be rebuilt.
@@ -12,10 +14,10 @@ P1b stopped at the A2 inference gate. Reviewer to inspect docs/coding_task/agent
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Reviewer reviews agent_result_3.md. The failed inference gate and 82 unlisted swap IDs (44.65% of swap bars) go to Oguz for a decision before any v2 build or P3.
+Agent executes agent_prompt_4.md; reviewer reviews agent_result_4.md, then P2 (engine on synthetic fixtures).
 
 ## Blockers / open decisions
-- None until P1b reports the ctVal inference result.
+- None.
 
 ## Notes
 - Development [2020-01-01, 2023-06-01); holdout [2023-06-01, 2026-12-01) is not fetched until authorized (windows decided by Oguz 2026-12-15).

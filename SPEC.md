@@ -1,6 +1,6 @@
 # SPEC: OKX Pump Detector Lab
 
-**Status: APPROVED by Oguz 2026-12-15, including Amendment A1 and N = 1,000 USDT; Amendment A2 (volume definitions) approved by Oguz 2026-12-16.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
+**Status: APPROVED by Oguz 2026-12-15, including Amendment A1 and N = 1,000 USDT; Amendments A2 (volume definitions) and A3 (swap volume from spot) approved by Oguz 2026-12-16.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
 
 ## 0. Hypothesis
 
@@ -46,6 +46,17 @@ Evidence: P1 (`docs/stage-0-verification.md`) plus reviewer checks. The archives
 5. **ctVal for listed swaps** comes from today's public instruments endpoint, frozen in a pinned file with its SHA-256, and cross-checked against REST `volCcy / vol` on sampled development days.
 6. **ctVal for delisted and `#OLD#` swap IDs** (82 IDs, 45% of swap bars) is inferred from the same-base spot market, using at most three inference rules declared in code before they are run. A rule may be used only if it reproduces the published ctVal exactly for every listed swap that has a same-base spot pair in development. If no rule does, those IDs are excluded from fade cells and the exclusion is reported. Because the exclusion would remove almost half of the swap data, the reviewer brings that outcome to Oguz before P3. Inference uses volumes only, never returns.
 7. All eligibility and signal rules in sections 2 and 3 use this `q`.
+
+### Amendment A3 (P1b; approved by Oguz 2026-12-16; replaces A2 clauses 4 to 6)
+
+Evidence: P1b (`docs/coding_task/agent_result_3.md`). The one predeclared ctVal inference rule reproduced the published ctVal for 60 of 84 listed swaps; every miss was off by a factor of 10. The reviewer reproduced the BTC miss: on 2021-09-01 BTC-USDT-SWAP traded about 6.9 times the spot coin volume, so a spot-based ratio cannot identify ctVal. No return had been computed when A3 was approved.
+
+1. **No ctVal is used in evaluation.** Swap bars keep their archive contract count `contracts` (`vol`).
+2. **Swap volume surge** (section 3) uses contracts in place of quote volume: `c_L(t)` = contracts summed over (t-L, t], `B_L(t)` = the median of `c_L` over the same windows as section 3, and the condition is `c_L(t) >= 5 * B_L(t)`. A constant contract size cancels in this ratio.
+3. **Swap liquidity** (section 2): the 24-hour and `q_L / L` rules are applied to the **same-base spot pair's** A2 quote volume over the same windows. The spot pair of a swap ID at minute t is the spot ID whose base symbol equals the swap's base symbol (the part before `-USDT`, ignoring any `#OLD#` suffix) and which has a bar at t. If no such spot ID, or more than one, exists at t, the swap is not eligible at t. The 7-day history and no-broken-gap rules apply to both the swap and its spot pair.
+4. Spot volume usually understates swap liquidity (BTC: about 7 times less), so this filter is stricter than one on swap volume.
+5. Swap IDs with no same-base spot pair at any development minute (22 IDs, 7.4% of swap bars in P1b) never become eligible; the count of such IDs and bars is reported.
+6. The pinned instruments file stays as reference evidence only.
 
 The warm-up period from 2019-12-25 is dropped. The 7-day history rule in section 2 already delays the first possible signal to about 2020-01-09.
 
