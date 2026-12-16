@@ -1,6 +1,6 @@
 # Agent result 5: P2 synthetic evaluation engine
 
-Implementation commits: `fb6f9e5` (engine and fixtures); final exact-time baseline correction follows. Tests: `python -m pytest tests/ -q` -> **55 passed**. All signal, trade, baseline and metric execution in P2 used hand-built fixtures or `data/synthetic/p2-month/`. The real v2 snapshot was never passed to the evaluator.
+Implementation commits: `fb6f9e5` (engine and fixtures), `a3d17e0` (exact-time baseline correction). Tests: `python -m pytest tests/ -q` -> **55 passed**. All signal, trade, baseline and metric execution in P2 used hand-built fixtures or `data/synthetic/p2-month/`. The real v2 snapshot was never passed to the evaluator.
 
 ## Modules and clarifications
 
