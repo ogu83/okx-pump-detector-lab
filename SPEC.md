@@ -133,6 +133,21 @@ The selected cell, unchanged, scored once on the holdout: n >= 100, mean net > 0
 - Snapshots pinned by SHA-256 manifest; evaluation output replays byte for byte offline.
 - The development evaluator must refuse any bar with open time >= 2023-06-01, independently of the snapshot contents.
 
+## 9a. Reviewer clarifications (2026-12-16, before any signal or return was computed)
+
+These settle mechanics the sections above leave open. None changes an approved number.
+
+- C1 **Bars.** "Bar" means a real or gap-filled bar of the instrument (fill rule in section 1). Filled swap bars have `contracts = 0`. History counts (section 2) count such bars.
+- C2 **Baseline windows.** `B_L(t)` uses the windows ending at `t - kL` for `k = 1 .. 10080 / L`. A window that crosses a broken gap is skipped. If no window remains, no signal.
+- C3 **Broken gaps.** No signal at t if (t - L, t] or the last 60 minutes cross a broken gap. For a swap at t, the same check applies to its spot pair.
+- C4 **Cooldown.** It starts at an emitted signal. A suppressed signal does not restart it.
+- C5 **Funding.** Credit the sum of recorded rates with `funding_time` in (entry close time, exit close time] (a short receives `+rate`). Nominal slots are 00:00, 08:00 and 16:00 UTC. A slot in that interval with no record in [slot, slot + 60 s] drops the event (A1 clause 5); recorded off-grid settlements still count.
+- C6 **Windows per cell.** Spot cells use the A1 spot window, swap cells the A1 swap window. Events and random draws need signal, entry and exit inside the cell's window. G6 uses A1 clause 7 halves, assigned by signal time.
+- C7 **Bootstrap.** Group a cell's events by the UTC day of the signal time; D = number of distinct days. With `rng = numpy.random.default_rng(20261215)`, draw `rng.integers(0, D, size=D)` once per resample, in resample order. The statistic is the mean of all events in the drawn days. Take the 2.5th percentile with `numpy.percentile(..., method="linear")`.
+- C8 **Random baseline.** For each seed, `rng = numpy.random.default_rng(seed)`. Order events by (signal time, inst_id). For each, draw one index uniformly from its valid minutes in ascending order. Valid minutes satisfy section 6, C3, C5 and C6. The pump condition is not required.
+- C9 **Concentration (G5).** A base's share is the sum of its events' net divided by the cell's total net. G5 requires total > 0 and every share <= 0.25.
+- C10 **Concurrency.** Two events overlap if their (entry close, exit close] intervals intersect.
+
 ## 10. Work plan
 
 | Task | What | Needs |
