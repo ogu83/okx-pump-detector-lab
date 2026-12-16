@@ -31,28 +31,33 @@ def fill_gaps(series: BarSeries) -> BarSeries:
     if len(series.times) < 2:
         return series
     differences = np.diff(series.times)
-    if np.any(differences <= 0) or np.any(series.times % MINUTE):
+    if np.any(differences <= 0) or np.any(series.times % MINUTE) or np.any(differences % MINUTE):
         raise ValueError("timestamps must be unique sorted minutes")
     if np.all(differences == MINUTE):
         return series
-    fields = [[] for _ in range(7)]
-    for i, stamp in enumerate(series.times):
-        missing = 0 if i == 0 else (int(stamp - series.times[i-1]) // MINUTE - 1)
-        if i and (stamp - series.times[i-1]) % MINUTE:
-            raise ValueError("off-grid gap")
-        if 0 < missing <= 5:
-            prev = float(series.close[i-1])
-            for j in range(missing):
-                values = (int(series.times[i-1] + (j+1)*MINUTE), prev, prev, prev, prev, 0., False)
-                for dest, value in zip(fields, values):
-                    dest.append(value)
-        values = (int(stamp), float(series.open[i]), float(series.high[i]), float(series.low[i]),
-                  float(series.close[i]), float(series.volume[i]), bool(series.broken[i] or missing > 5))
-        for dest, value in zip(fields, values):
-            dest.append(value)
-    return BarSeries(series.inst_id, np.asarray(fields[0], dtype=np.int64),
-                     *[np.asarray(field, dtype=float) for field in fields[1:6]],
-                     np.asarray(fields[6], dtype=bool))
+    missing = differences//MINUTE-1
+    fills = np.where((missing > 0) & (missing <= 5), missing, 0)
+    original_pos = np.arange(len(series.times)) + np.r_[0, np.cumsum(fills)]
+    size = int(len(series.times) + fills.sum())
+    times = np.empty(size, dtype=np.int64)
+    numbers = [np.empty(size, dtype=float) for _ in range(5)]
+    broken = np.zeros(size, dtype=bool)
+    times[original_pos] = series.times
+    for target, source in zip(numbers, (series.open, series.high, series.low,
+                                       series.close, series.volume)):
+        target[original_pos] = source
+    broken[original_pos] = series.broken | np.r_[False, missing > 5]
+    gap_index = np.flatnonzero(fills)
+    if len(gap_index):
+        counts = fills[gap_index]
+        owner = np.repeat(gap_index, counts)
+        ordinal = np.arange(int(counts.sum())) - np.repeat(np.cumsum(counts)-counts, counts) + 1
+        fill_pos = original_pos[owner] + ordinal
+        times[fill_pos] = series.times[owner] + ordinal*MINUTE
+        for target in numbers[:4]:
+            target[fill_pos] = series.close[owner]
+        numbers[4][fill_pos] = 0.
+    return BarSeries(series.inst_id, times, *numbers, broken)
 
 
 def segment_starts(series: BarSeries):

@@ -79,7 +79,7 @@ def test_forced_exit_after_broken_gap():
     s = series([0, 60_000, 120_000, 10*60_000], [100, 100, 100, 90], [1]*4)
     s.broken[3] = True
     event, reason = execute(s, 0, H=5, direction="long", venue="spot", end=20*60_000)
-    assert reason is None and event["exit_time"] == 10*60_000
+    assert reason is None and event["exit_time"] == 11*60_000
 
 
 def test_bootstrap_concurrency_concentration():

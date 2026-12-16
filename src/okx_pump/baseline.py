@@ -11,7 +11,7 @@ def valid_random_minutes(times, eligible, signal_index, signal_times, H, start, 
     lo = np.searchsorted(times, center-radius*MINUTE, side="left")
     hi = np.searchsorted(times, center+radius*MINUTE, side="right")
     candidates = np.arange(lo, hi, dtype=np.int64)
-    mask = eligible[candidates] & (times[candidates] >= start) & (times[candidates]+(H+1)*MINUTE < end)
+    mask = eligible[candidates] & (times[candidates]+MINUTE >= start) & (times[candidates]+(H+2)*MINUTE < end)
     if len(signal_times):
         nearest = np.searchsorted(signal_times, times[candidates])
         distance = np.full(len(candidates), np.iinfo(np.int64).max, dtype=np.int64)
@@ -38,3 +38,27 @@ def baseline_scores(candidate_returns, seeds=range(202612150000, 202612151000)):
         output.append({"seed": seed, "mean": float(np.mean(chosen)) if chosen else None,
                        "dropped": dropped})
     return output
+
+
+class BaselineAccumulator:
+    """Stream chronological events while preserving each seed's RNG call order."""
+
+    def __init__(self, seeds=range(202612150000, 202612151000)):
+        self.seeds = list(seeds)
+        self.rngs = [np.random.default_rng(seed) for seed in self.seeds]
+        self.sums = np.zeros(len(self.seeds))
+        self.counts = np.zeros(len(self.seeds), dtype=np.int64)
+        self.dropped = np.zeros(len(self.seeds), dtype=np.int64)
+
+    def consume(self, candidate_returns):
+        for options in candidate_returns:
+            if len(options):
+                for i, rng in enumerate(self.rngs):
+                    self.sums[i] += options[rng.integers(0, len(options))]
+                    self.counts[i] += 1
+            else:
+                self.dropped += 1
+
+    def scores(self):
+        return [{"seed": seed, "mean": float(self.sums[i]/self.counts[i]) if self.counts[i] else None,
+                 "dropped": int(self.dropped[i])} for i, seed in enumerate(self.seeds)]

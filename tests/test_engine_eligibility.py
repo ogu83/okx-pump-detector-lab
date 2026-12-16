@@ -2,7 +2,7 @@ import numpy as np
 
 from okx_pump.bars import BarSeries
 from okx_pump.eligibility import eligible_spot, eligible_swap
-from okx_pump.baseline import valid_random_minutes, baseline_scores
+from okx_pump.baseline import BaselineAccumulator, valid_random_minutes, baseline_scores
 
 
 def series(inst, volume, n=11):
@@ -41,3 +41,7 @@ def test_seed_scores_draw_order_and_drops():
     expected = candidates[0][rng.integers(0, 2)]
     assert result[0]["mean"] == expected
     assert result[0]["dropped"] == 1
+    streaming = BaselineAccumulator(seeds=[123])
+    streaming.consume(candidates[:1])
+    streaming.consume(candidates[1:])
+    assert streaming.scores() == result

@@ -3,18 +3,20 @@
 import argparse
 import hashlib
 import json
+import time
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 
-from .baseline import baseline_scores, valid_random_minutes
+from .baseline import BaselineAccumulator, valid_random_minutes
+from .bars import MINUTE
 from .eligibility import eligible_spot, eligible_swap
 from .loader import load_snapshot
 from .metrics import score_events
 from .selection import choose_cell, gate_failures
 from .signal import baseline_windows, emit_signals
-from .trades import execute
+from .trades import execute, trade_arrays
 from .guard import timestamp_ms
 
 SPOT_START = timestamp_ms("2020-01-01T16:00:00Z")
@@ -44,8 +46,10 @@ def _funding_by_inst(rows):
                   np.array([v for _, v in sorted(items)])) for key, items in grouped.items()}
 
 
-def month_pass(snapshot, months, current_month, n_usdt, slip_factor):
+def month_pass(snapshot, months, current_month, n_usdt, slip_factor, timings, accumulators):
+    began = time.perf_counter()
     products, pair_rows, funding_rows = load_snapshot(snapshot, months)
+    timings["load"] += time.perf_counter()-began
     spot = products["spot_candles"]
     swap = products["swap_candles"]
     pairs = defaultdict(list)
@@ -53,10 +57,10 @@ def month_pass(snapshot, months, current_month, n_usdt, slip_factor):
         pairs[row["swap_id"]].append((row["swap_id"], row["start"], row["end"], row["spot_id"]))
     funding = _funding_by_inst(funding_rows)
     all_events = {}
-    all_candidates = {}
     all_dropped = {}
     prepared = {}
     emitted_cache = {}
+    trade_cache = {}
     month_start = timestamp_ms(f"{current_month}-01T00:00:00Z")
     year, month = map(int, current_month.split("-"))
     next_year, next_month = (year+1, 1) if month == 12 else (year, month+1)
@@ -74,6 +78,7 @@ def month_pass(snapshot, months, current_month, n_usdt, slip_factor):
                     signal_by_inst = {}
                     eligibility_by_inst = {}
                     for inst, series in instruments.items():
+                        began = time.perf_counter()
                         key = (venue, inst, L)
                         if key not in prepared:
                             eligible = (eligible_spot(series, L, n_usdt) if venue == "spot" else
@@ -87,9 +92,11 @@ def month_pass(snapshot, months, current_month, n_usdt, slip_factor):
                             emitted_cache[signal_key] = emit_signals(series, eligible, L, theta, base)
                         emitted_all = emitted_cache[signal_key]
                         signal_by_inst[inst] = emitted_all
-                        emitted = emitted_all[(series.times[emitted_all] >= max(start, month_start)) &
-                                              (series.times[emitted_all] < min(DEVELOPMENT_END, month_end))]
+                        emitted = emitted_all[(series.times[emitted_all]+MINUTE >= max(start, month_start)) &
+                                              (series.times[emitted_all]+MINUTE < min(DEVELOPMENT_END, month_end))]
+                        timings[f"eligibility_signals_{venue}"] += time.perf_counter()-began
                         ft, fr = funding.get(inst, (np.array([], dtype=np.int64), np.array([])))
+                        began = time.perf_counter()
                         for index in emitted:
                             event, reason = execute(series, int(index), H, side, venue, ft, fr,
                                                     factor=slip_factor, end=DEVELOPMENT_END)
@@ -97,41 +104,49 @@ def month_pass(snapshot, months, current_month, n_usdt, slip_factor):
                                 dropped_events[reason] += 1
                             else:
                                 cell_events.append(event)
+                        timings[f"trades_{venue}"] += time.perf_counter()-began
                     cell_events.sort(key=lambda event: (event["signal_time"], event["inst_id"]))
+                    began = time.perf_counter()
                     for event in cell_events:
                         inst = event["inst_id"]
                         series = instruments[inst]
-                        index = int(np.searchsorted(series.times, event["signal_time"]))
+                        index = int(np.searchsorted(series.times, event["signal_time"]-MINUTE))
                         signals = series.times[signal_by_inst[inst]]
                         options = valid_random_minutes(series.times, eligibility_by_inst[inst], index,
                                                        signals, H, start, DEVELOPMENT_END)
-                        ft, fr = funding.get(inst, (np.array([], dtype=np.int64), np.array([])))
-                        valid_returns = []
-                        for candidate in options:
-                            draw, _ = execute(series, int(candidate), H, side, venue, ft, fr,
-                                              factor=slip_factor, end=DEVELOPMENT_END)
-                            if draw is not None:
-                                valid_returns.append(draw["net"])
-                        candidate_returns.append(np.asarray(valid_returns, dtype=float))
+                        trade_key = (venue, inst, H)
+                        if trade_key not in trade_cache:
+                            ft, fr = funding.get(inst, (np.array([], dtype=np.int64), np.array([])))
+                            trade_cache[trade_key] = trade_arrays(series, H, side, venue, ft, fr,
+                                                                   factor=slip_factor, end=DEVELOPMENT_END)
+                        projection = trade_cache[trade_key]
+                        valid_options = options[projection["reason"][options] == None]  # noqa: E711
+                        candidate_returns.append(projection["net"][valid_options])
+                    timings[f"baseline_projection_{venue}"] += time.perf_counter()-began
                     key = (direction, L, theta, H)
                     all_events[key] = cell_events
-                    all_candidates[key] = candidate_returns
+                    began = time.perf_counter()
+                    accumulators[key].consume(candidate_returns)
+                    timings[f"seeds_{venue}"] += time.perf_counter()-began
                     all_dropped[key] = dict(dropped_events)
-    return all_events, all_candidates, all_dropped
+    return all_events, all_dropped
 
 
-def evaluate_tree(snapshot: Path, n_usdt=1000, slip_factor=.25, seeds=range(202612150000, 202612151000)):
+def evaluate_tree(snapshot: Path, n_usdt=1000, slip_factor=.25,
+                  seeds=range(202612150000, 202612151000), timings=None):
+    if timings is None:
+        timings = defaultdict(float)
     months = sorted({path.parent.name.removeprefix("month=") for product in
                      ("spot_candles", "swap_candles") for path in (snapshot/product).rglob("*.parquet")})
     collected_events = defaultdict(list)
-    collected_candidates = defaultdict(list)
     collected_dropped = defaultdict(lambda: defaultdict(int))
+    accumulators = defaultdict(lambda: BaselineAccumulator(seeds))
     for index, month in enumerate(months):
         context = set(months[max(0, index-1):min(len(months), index+2)])
-        events, candidates, dropped = month_pass(snapshot, context, month, n_usdt, slip_factor)
+        events, dropped = month_pass(snapshot, context, month, n_usdt, slip_factor,
+                                     timings, accumulators)
         for key in events:
             collected_events[key].extend(events[key])
-            collected_candidates[key].extend(candidates[key])
             for reason, count in dropped[key].items():
                 collected_dropped[key][reason] += count
     cells = []
@@ -142,8 +157,10 @@ def evaluate_tree(snapshot: Path, n_usdt=1000, slip_factor=.25, seeds=range(2026
                 for H in (15, 60):
                     key = (direction, L, theta, H)
                     events = collected_events[key]
-                    scores = baseline_scores(collected_candidates[key], seeds)
+                    scores = accumulators[key].scores()
+                    began = time.perf_counter()
                     metrics = score_events(events)
+                    timings[f"bootstrap_metrics_{'spot' if direction == 'continuation' else 'swap'}"] += time.perf_counter()-began
                     halves = [[e["net"] for e in events if (e["signal_time"] < half) == first]
                               for first in (True, False)]
                     metrics.update(theta=theta, L=L, H=H, direction=direction,
@@ -161,9 +178,11 @@ def evaluate_tree(snapshot: Path, n_usdt=1000, slip_factor=.25, seeds=range(2026
             "verdict": verdict}
 
 
-def run(snapshot: Path, out: Path, n_usdt=1000, slip_factor=.25, informational=False, seeds=None):
+def run(snapshot: Path, out: Path, n_usdt=1000, slip_factor=.25, informational=False,
+        seeds=None, timings=None):
     result = evaluate_tree(snapshot, n_usdt, slip_factor,
-                           range(202612150000, 202612151000) if seeds is None else seeds)
+                           range(202612150000, 202612151000) if seeds is None else seeds,
+                           timings=timings)
     if informational:
         result["informational_only"] = True
         result.pop("selected")
