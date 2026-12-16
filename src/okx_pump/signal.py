@@ -6,30 +6,42 @@ import pandas as pd
 from .bars import valid_window
 
 
-def baseline_windows(volume, broken, L, history=10_080):
+def baseline_windows(volume, broken, L, history=10_080, times=None):
     """Median of prior non-overlapping L-minute windows at each end minute."""
     volume = np.asarray(volume, dtype=float)
     broken = np.asarray(broken, dtype=bool)
     n = len(volume)
-    result = np.full(n, np.nan)
-    prefix = np.r_[0., np.cumsum(volume)]
-    breaks = np.r_[0, np.cumsum(broken.astype(np.int64))]
-    q = np.full(n, np.nan)
-    idx = np.arange(L, n)
-    good = (breaks[idx+1] - breaks[idx-L+1]) == 0
+    if not n:
+        return np.array([], dtype=float)
+    positions = (np.asarray(times, dtype=np.int64) - int(times[0]))//60_000 if times is not None else np.arange(n)
+    if np.any(np.diff(positions) <= 0):
+        raise ValueError("baseline times must be sorted unique minutes")
+    dense_n = int(positions[-1])+1
+    dense_volume = np.full(dense_n, np.nan)
+    dense_volume[positions] = volume
+    dense_broken = np.zeros(dense_n, dtype=bool)
+    dense_broken[positions] = broken
+    prefix = np.r_[0., np.cumsum(np.nan_to_num(dense_volume, nan=0.))]
+    present = np.r_[0, np.cumsum(np.isfinite(dense_volume).astype(np.int64))]
+    breaks = np.r_[0, np.cumsum(dense_broken.astype(np.int64))]
+    q = np.full(dense_n, np.nan)
+    idx = np.arange(L, dense_n)
+    good = ((present[idx+1]-present[idx-L+1] == L) &
+            (breaks[idx+1]-breaks[idx-L+1] == 0))
     q[idx[good]] = prefix[idx[good]+1] - prefix[idx[good]-L+1]
+    result = np.full(dense_n, np.nan)
     k = history // L
     for offset in range(L):
-        positions = np.arange(offset, n, L)
-        prior = pd.Series(q[positions]).shift(1).rolling(k, min_periods=1).median().to_numpy()
-        result[positions] = prior
-    return result
+        ends = np.arange(offset, dense_n, L)
+        prior = pd.Series(q[ends]).shift(1).rolling(k, min_periods=1).median().to_numpy()
+        result[ends] = prior
+    return result[positions]
 
 
 def emit_signals(series, eligible, L, theta, baseline=None, cooldown=120):
     n = len(series.times)
     if baseline is None:
-        baseline = baseline_windows(series.volume, series.broken, L)
+        baseline = baseline_windows(series.volume, series.broken, L, times=series.times)
     prefix = np.r_[0., np.cumsum(series.volume)]
     idx = np.arange(L, n)
     q = prefix[idx+1] - prefix[idx-L+1]

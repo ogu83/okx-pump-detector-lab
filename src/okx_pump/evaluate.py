@@ -78,7 +78,8 @@ def month_pass(snapshot, months, current_month, n_usdt, slip_factor):
                         if key not in prepared:
                             eligible = (eligible_spot(series, L, n_usdt) if venue == "spot" else
                                         eligible_swap(series, spot, pairs[inst], L, n_usdt))
-                            prepared[key] = (eligible, baseline_windows(series.volume, series.broken, L))
+                            prepared[key] = (eligible, baseline_windows(series.volume, series.broken, L,
+                                                                         times=series.times))
                         eligible, base = prepared[key]
                         eligibility_by_inst[inst] = eligible
                         signal_key = (venue, inst, L, theta)

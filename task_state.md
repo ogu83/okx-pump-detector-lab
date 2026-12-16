@@ -1,9 +1,10 @@
 # Task State
 
 ## Current task
-P2: evaluation engine on synthetic fixtures only (docs/coding_task/agent_prompt_5.md).
+P2 synthetic evaluation engine implemented; reviewer to inspect docs/coding_task/agent_result_5.md. P3 requires reviewer authorization.
 
 ## Done
+- [x] 2026-12-16: P2 engine committed as fb6f9e5; exact-time baseline correction follows. Synthetic-only tests: 55 passed. One-month 650-ID, 43,000-minute benchmark: 96.69 s with 1,000 baseline seeds; context-adjusted 41-month projection 3.30 h. No real snapshot evaluated.
 - [x] 2026-12-16: reviewer added SPEC section 9a clarifications C1 to C10 (mechanics only, no number changed), before any signal or return.
 - [x] 2026-12-16: P1c reviewed PASS (41 tests; v2 manifest b350b892...637300 replayed; reviewer recount of no-pair swap minutes 1,781,631 exact; spot quote volume hand-checked).
 - [x] 2026-12-16: P1c v2 snapshot and offline replay matched across 69 files (manifest b350b8929f450ed974efe49881f05a548d133fb1aeac81fc5b81cff3c9637300). Null spot quote and swap contracts were both zero; 10 spot and 5 swap REST samples verified. Handoff in agent_result_4.md.
@@ -18,7 +19,7 @@ P2: evaluation engine on synthetic fixtures only (docs/coding_task/agent_prompt_
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Agent executes agent_prompt_5.md; reviewer reviews agent_result_5.md and then authorizes P3 (single development run on v2).
+Reviewer reviews agent_result_5.md and authorizes P3 separately if P2 passes. Do not run signals or returns on the real v2 snapshot before that authorization.
 
 ## Blockers / open decisions
 - None.

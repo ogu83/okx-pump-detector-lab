@@ -34,6 +34,14 @@ def test_baseline_skips_broken_window_and_none_left():
     assert np.isnan(base[2])
 
 
+def test_baseline_uses_exact_time_alignment_after_long_gap():
+    stamps = np.array([0, 1, 2, 3, 11, 12, 13, 14, 15])*60_000
+    s = series(stamps, [1]*len(stamps), [1, 1, 1, 10, 1, 1, 1, 1, 1])
+    s.broken[4] = True
+    base = baseline_windows(s.volume, s.broken, 2, history=12, times=s.times)
+    assert base[-1] == 6.5  # Exact prior ends at minute 13 and minute 3.
+
+
 def test_signal_threshold_surge_and_cooldown():
     s = series(np.arange(6) * 60_000, [100, 100, 106, 106, 112, 112], [1, 1, 10, 10, 10, 10])
     eligible = np.ones(6, dtype=bool)
