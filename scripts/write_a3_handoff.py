@@ -14,8 +14,8 @@ def main():
     unlisted = [value for key, value in by_id.items() if key not in listed]
     no_pair = [(key, value["bars"]) for key, value in by_id.items() if not value["paired"]]
     lines = ["# Agent result 4: P1c snapshot v2", "",
-             "Commits: see the P1c implementation commit in git history.",
-             "Tests: 40 passed. Raw ZIPs were rehashed against the manifest before each build.",
+             "Commits: `56b4272` (A3 build and verify), `b7b5a8e` (ordered replay prefetch); final verification and handoff commit follows.",
+             "Tests: 41 passed. Raw ZIPs were rehashed against the manifest before each build.",
              "P1b declared one inference rule although A2 permitted up to three; the rule failed and A3 supersedes ctVal inference.",
              f"v2 manifest SHA-256: `{result['manifest_sha256']}`. Offline replay: "
              f"`{result['replay_sha256']}`; {result['files']} files matched byte for byte.",
@@ -29,7 +29,8 @@ def main():
              f"several {sum(x['several'] for x in unlisted):,}.",
              f"No spot pair at any minute: {len(no_pair)} IDs, "
              f"{sum(bars for _, bars in no_pair):,} bars. P1b found 22 IDs and 8,415,017 bars "
-             "from same-base spot ID presence in the roster; this v2 count uses actual minute overlap.", "",
+             "using only plain spot IDs. V2 also matches `#OLD#` spot IDs by base and uses actual "
+             "minute overlap; that accounts for the smaller count.", "",
              ", ".join(f"{inst} ({bars:,})" for inst, bars in no_pair) + ".", "",
              "Development spot quote volume by UTC year:", ""]
     lines += [f"- {year}: {amount:.6g} USDT" for year, amount in sorted(result["spot_quote_by_year"].items())]

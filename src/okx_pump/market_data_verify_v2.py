@@ -75,8 +75,16 @@ def verify_v2(raw: Path, previous: Path, output: Path, replay: Path, evidence: P
             if product == "spot_candles":
                 yearly[path.parent.name[6:10]] += pc.sum(table[column]).as_py() or 0
     previous_samples = read_json(Path("data/verification/stage-0/result.json"))["rest"]
-    spot = [row for row in previous_samples if row["product"] == "spot_candles" and "error" not in row]
-    # P1's seed gave at least two live listed spot instrument-days in each year.
+    spot = [row for row in previous_samples if row["product"] == "spot_candles"
+            and "error" not in row and row.get("common", 0) > 0]
+    # Two P1 2020 candidates had no historical REST bars. Replace them with
+    # seeded, continuously listed majors on the same development day.
+    extras = [{"inst_id": inst, "label": "2020-12-30", "product": "spot_candles"}
+              for inst in ("BTC-USDT", "ETH-USDT", "LTC-USDT", "DOGE-USDT")]
+    Random(20261216).shuffle(extras)
+    spot += extras[:10 - len(spot)]
+    if len(spot) != 10:
+        raise ValueError("expected ten spot REST samples")
     swaps = read_json(Path("data/verification/stage-0-v2/ctval-rest.json"))["samples"]
     Random(20261216).shuffle(swaps)
     samples = []
