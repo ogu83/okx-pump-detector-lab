@@ -223,7 +223,7 @@ def writer(path: Path, schema: pa.Schema):
     return pq.ParquetWriter(path, schema, compression="zstd", compression_level=1)
 
 
-def candle_days(raw, output, name, items, total, conflict_writer):
+def candle_days(raw, output, name, items, total, conflict_writer, cleaner=clean_candles, schema=CANDLE_SCHEMA):
     roster = {}
     annual = {}
     metrics = Counter()
@@ -235,7 +235,7 @@ def candle_days(raw, output, name, items, total, conflict_writer):
             label = date.fromisoformat(key)
             start, end = file_window(label)
             try:
-                day = clean_candles(read_bundle(raw / name / item["filename"]), PRODUCTS[name].kind, label)
+                day = cleaner(read_bundle(raw / name / item["filename"]), PRODUCTS[name].kind, label)
             except (ValueError, pa.ArrowException) as exc:
                 raise ValueError(f"{name} {label}: {exc}") from exc
             bars = day.bars
@@ -243,8 +243,9 @@ def candle_days(raw, output, name, items, total, conflict_writer):
                            exact_duplicate_rows=day.exact_duplicates, conflict_minutes=len(day.conflicts),
                            conflicting_distinct_rows=day.conflicting_variants,
                            legacy_spot_quote_rows=day.legacy_spot_quote_rows,
-                           null_base_volume=bars["base_volume"].null_count,
-                           null_quote_volume=bars["quote_volume"].null_count)
+                           null_base_volume=bars["base_volume"].null_count if "base_volume" in bars.column_names else 0,
+                           null_quote_volume=bars["quote_volume"].null_count if "quote_volume" in bars.column_names else 0,
+                           null_contracts=bars["contracts"].null_count if "contracts" in bars.column_names else 0)
             if len(day.conflicts):
                 conflict_writer.write_table(day.conflicts.append_column(
                     "product", pa.array([name] * len(day.conflicts), type=pa.string())
@@ -282,7 +283,7 @@ def candle_days(raw, output, name, items, total, conflict_writer):
                 if month != open_month:
                     months.close()
                     month_writer = months.enter_context(writer(output / name / f"month={month}" / "part.parquet",
-                                                              CANDLE_SCHEMA))
+                                                              schema))
                     open_month = month
                 month_writer.write_table(partition)
             if index % 100 == 0 or index == total:
