@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import subprocess
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -18,6 +19,7 @@ from .selection import choose_cell, gate_failures
 from .signal import baseline_windows, emit_signals
 from .trades import execute, trade_arrays
 from .guard import timestamp_ms
+from datetime import UTC, datetime
 
 SPOT_START = timestamp_ms("2020-01-01T16:00:00Z")
 SWAP_START = timestamp_ms("2021-08-31T16:00:00Z")
@@ -180,9 +182,20 @@ def evaluate_tree(snapshot: Path, n_usdt=1000, slip_factor=.25,
 
 def run(snapshot: Path, out: Path, n_usdt=1000, slip_factor=.25, informational=False,
         seeds=None, timings=None):
+    wall_start = datetime.now(UTC).isoformat()
+    if timings is None:
+        timings = defaultdict(float)
     result = evaluate_tree(snapshot, n_usdt, slip_factor,
                            range(202612150000, 202612151000) if seeds is None else seeds,
                            timings=timings)
+    manifest_path = snapshot/"manifest.json"
+    result["snapshot_manifest_sha256"] = (hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+                                          if manifest_path.exists() else None)
+    result["engine_commit"] = subprocess.run(["git", "rev-parse", "HEAD"], check=True,
+                                              capture_output=True, text=True).stdout.strip()
+    result["development_window_utc"] = {"spot_start": "2020-01-01T16:00:00Z",
+                                         "swap_start": "2021-08-31T16:00:00Z",
+                                         "end": "2023-05-31T16:00:00Z"}
     if informational:
         result["informational_only"] = True
         result.pop("selected")
@@ -206,6 +219,9 @@ def run(snapshot: Path, out: Path, n_usdt=1000, slip_factor=.25, informational=F
     md_path.write_bytes(("\n".join(lines)+"\n").encode())
     hashes = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in (json_path, md_path)}
     (out/f"hashes{suffix}.json").write_bytes((json.dumps(hashes, sort_keys=True, indent=2)+"\n").encode())
+    wall_end = datetime.now(UTC).isoformat()
+    (out/f"run-metadata{suffix}.json").write_bytes((json.dumps({"wall_start_utc": wall_start,
+                 "wall_end_utc": wall_end, "stages_seconds": dict(timings)}, sort_keys=True, indent=2)+"\n").encode())
     return report
 
 
@@ -216,10 +232,12 @@ def main():
     parser.add_argument("--n-usdt", type=int, default=1000)
     parser.add_argument("--info-n", type=int, choices=(10_000, 100_000), action="append", default=[])
     parser.add_argument("--info-slippage", type=float, choices=(.10, .50), action="append", default=[])
+    parser.add_argument("--info-only", action="store_true", help="skip the already completed gated run")
     args = parser.parse_args()
     if args.n_usdt != 1000:
         parser.error("the gated run requires --n-usdt 1000; use --info-n for sensitivity")
-    run(args.snapshot, args.out, args.n_usdt)
+    if not args.info_only:
+        run(args.snapshot, args.out, args.n_usdt)
     for amount in args.info_n:
         run(args.snapshot, args.out, amount, informational=True)
     for factor in args.info_slippage:

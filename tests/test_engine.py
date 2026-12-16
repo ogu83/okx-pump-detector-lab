@@ -6,7 +6,7 @@ import pytest
 from okx_pump.bars import BarSeries, fill_gaps
 from okx_pump.signal import baseline_windows, emit_signals
 from okx_pump.trades import slippage, trade_net, funding_credit, execute
-from okx_pump.metrics import bootstrap_lower, max_concurrency, concentration
+from okx_pump.metrics import bootstrap_lower, max_concurrency, concentration, score_events
 from okx_pump.selection import choose_cell, gate_failures
 
 
@@ -94,6 +94,20 @@ def test_bootstrap_concurrency_concentration():
     assert bootstrap_lower(nets, days, samples=4) == np.percentile(manual, 2.5, method="linear")
     assert max_concurrency([(0, 10), (10, 20), (5, 15)]) == 2
     assert concentration(["A", "A", "B"], [1., 2., 1.]) == .75
+
+
+def test_metric_audit_bases_and_years():
+    events = [{"inst_id": "A-USDT", "signal_time": 1_000, "entry_time": 2_000,
+               "exit_time": 3_000, "net": .1},
+              {"inst_id": "A-USDT", "signal_time": 2_000, "entry_time": 3_000,
+               "exit_time": 4_000, "net": .2},
+              {"inst_id": "B-USDT", "signal_time": 86_400_000+1_000, "entry_time": 86_400_000+2_000,
+               "exit_time": 86_400_000+3_000, "net": .1}]
+    result = score_events(events)
+    assert result["top_base"] == "A"
+    assert result["top5_bases"][0]["events"] == 2
+    assert result["top5_bases"][0]["net"] == pytest.approx(.3)
+    assert result["yearly"]["1970"]["events"] == 3
 
 
 def test_selection_and_each_gate():
