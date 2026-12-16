@@ -1,18 +1,20 @@
 # Task State
 
 ## Current task
-P1: Stage 0 development snapshot from OKX daily archives (docs/coding_task/agent_prompt_2.md).
+P1b: A2 volume layer, ctVal pinning and inference, snapshot v2 (docs/coding_task/agent_prompt_3.md).
 
 ## Done
+- [x] 2026-12-16: Oguz approved Amendment A2 (typical-price quote volume; swap ctVal published or inferred with a zero-miss rule).
+- [x] 2026-12-16: P1 reviewed PASS on acquisition and pinning (32 tests; manifest f7dad6b5...a032ab replayed). Reviewer float check: archive OHLC matches REST 200/200; swap snapshot volume columns are null and must be rebuilt.
 - [x] 2026-12-15: Oguz approved SPEC.md with Amendment A1 and N = 1,000 USDT.
 - [x] 2026-12-15: P0 reviewed PASS (20 tests; guard verified; reviewer probes found allspot bundles from 2020-01-02 and allswap from 2021-09-01; Amendment A1 drafted).
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Review the completed P1 handoff in docs/coding_task/agent_result_2.md and the archive quality findings before authorizing any P2 work.
+Agent executes agent_prompt_3.md; reviewer reviews agent_result_3.md. If no ctVal rule qualifies, the exclusion of 82 swap IDs (45% of swap bars) goes to Oguz before P3.
 
 ## Blockers / open decisions
-- The approved archives omit swap currency volumes throughout development and spot quote volume from 2021-08-31 16:00 UTC onward. REST showed substantial discrepancies on the sampled days. Stage 0 data suitability awaits review.
+- None until P1b reports the ctVal inference result.
 
 ## Notes
 - Development [2020-01-01, 2023-06-01); holdout [2023-06-01, 2026-12-01) is not fetched until authorized (windows decided by Oguz 2026-12-15).

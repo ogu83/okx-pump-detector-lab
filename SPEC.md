@@ -1,6 +1,6 @@
 # SPEC: OKX Pump Detector Lab
 
-**Status: APPROVED by Oguz 2026-12-15, including Amendment A1 and N = 1,000 USDT.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
+**Status: APPROVED by Oguz 2026-12-15, including Amendment A1 and N = 1,000 USDT; Amendment A2 (volume definitions) approved by Oguz 2026-12-16.** Written by the reviewer 2026-12-15. Section 1 windows and universe may be amended once, after the P0 data discovery, on feasibility grounds only (data availability, fetch time, storage). Every other number is fixed now and may not change after any event return is computed.
 
 ## 0. Hypothesis
 
@@ -34,6 +34,18 @@ Evidence: P0 (`docs/data-discovery.md`) plus reviewer probes of the OKX archive 
 5. **Funding gaps.** A fade event whose holding period (entry, exit] contains a funding settlement time with no recorded rate is dropped. The count of dropped events is reported per cell. Instruments are not excluded wholesale.
 6. **Roster.** The universe at each minute is built from the instruments present in the bundles, filtered as in the Instruments row above. IDs with an `#OLD#<timestamp>` suffix are earlier incarnations of a reused ticker; they are separate instruments with their own history. Instrument names are parsed as strings, never as missing values ("NAN-USDT" is a real symbol).
 7. **G6 halves.** Each cell uses the halves of its own window: spot [2020-01-01, 2021-09-15) and [2021-09-15, 2023-05-31 16:00); swap [2021-08-31 16:00, 2022-07-17) and [2022-07-17, 2023-05-31 16:00).
+
+### Amendment A2 (P1 data definitions; approved by Oguz 2026-12-16)
+
+Evidence: P1 (`docs/stage-0-verification.md`) plus reviewer checks. The archives store prices as long binary-float strings (`27332.799999999999272404`); parsed as float64 they match REST on 200 of 200 reviewer-sampled minutes (BTC-USDT-SWAP 2023-05-24, GRT-USDT 2021-12-20). Archive quote volume is missing on every spot row from 2021-08-31 16:00 UTC onward, and every swap row holds only the contract count `vol` (no currency or quote volume). Contract size `ctVal` is published only for swaps listed today: 84 of the 166 USDT swap IDs in development, holding 55% of swap bars. On BTC, ETH, DOGE and SHIB, REST `volCcy / vol` in 2021-12 equals today's `ctVal`. Monthly per-instrument archives also lack currency volume (LUNA-USDT-SWAP 2022-05). Amendment A2 fixes definitions only; no return had been computed when it was approved.
+
+1. **Prices** are archive OHLC parsed as float64. Comparisons with REST use float equality, not decimal-string equality.
+2. **Typical price** of a bar: `p = (high + low + close) / 3`.
+3. **Spot quote volume** of every spot bar, over the whole window: `q = base_volume * p`, where `base_volume` is the archive `vol`. Archive `vol_quote` and `vol_ccy` are not used, so the definition does not change at 2021-08-31.
+4. **Swap quote volume:** `q = contracts * ctVal * p`, with `contracts` the archive `vol`.
+5. **ctVal for listed swaps** comes from today's public instruments endpoint, frozen in a pinned file with its SHA-256, and cross-checked against REST `volCcy / vol` on sampled development days.
+6. **ctVal for delisted and `#OLD#` swap IDs** (82 IDs, 45% of swap bars) is inferred from the same-base spot market, using at most three inference rules declared in code before they are run. A rule may be used only if it reproduces the published ctVal exactly for every listed swap that has a same-base spot pair in development. If no rule does, those IDs are excluded from fade cells and the exclusion is reported. Because the exclusion would remove almost half of the swap data, the reviewer brings that outcome to Oguz before P3. Inference uses volumes only, never returns.
+7. All eligibility and signal rules in sections 2 and 3 use this `q`.
 
 The warm-up period from 2019-12-25 is dropped. The 7-day history rule in section 2 already delays the first possible signal to about 2020-01-09.
 
