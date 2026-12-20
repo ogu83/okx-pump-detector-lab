@@ -6,7 +6,7 @@ How might we detect a pump or dump on OKX early enough, from public market data 
 
 ## Why this, after okx-jev-futures-trading-lab
 
-The [OKX Jev trading lab](okx-jev-futures-trading-lab) closed with three honest FAILs (2026-12-15). The common cause: the edges were small (about 0.1 to 0.3% per trade) and about 0.14% of round-trip costs ate them. Oguz saw the same thing on Binance with CatBoost in 2019: even a model that beats the market cannot beat the commissions at retail fee tiers.
+The [OKX Jev trading lab](https://github.com/ogu83/okx-jev-trading-lab) closed with three honest FAILs (2026-12-15). The common cause: the edges were small (about 0.1 to 0.3% per trade) and about 0.14% of round-trip costs ate them. Oguz saw the same thing on Binance with CatBoost in 2019: even a model that beats the market cannot beat the commissions at retail fee tiers.
 
 Pumps change the scale of the problem. A pump moves 10 to 50% in minutes, so fees stop being what decides the outcome. What decides it is **latency, slippage and adverse selection**. That makes this a genuinely different hypothesis, not a fourth variation of the same one.
 
@@ -77,10 +77,10 @@ Out of the MVP: websocket recording, any keys, any orders, Telegram scraping.
 - **Universe:** both spot and perpetuals (continuation on spot, fade-short on perps).
 - **Windows:** start in 2020 to include the extreme era (DeFi, 2021 meme and NFT mania, LUNA, FTX); split half and half by time. Development [2020-01-01, 2023-06-01), holdout [2023-06-01, 2026-12-01).
 - **Liquidity filter:** parametric in the position size N; the market must be at least 10 times our order. Gated run at N = 1,000 USDT, larger N as sensitivity.
-- **Video:** yes, this is season 2 of the [OKX lab video series](../videos/okx-jev-trading-lab/series_plan), whatever the result.
+- **Video:** yes, this is season 2 of the OKX lab video series, whatever the result.
 
 ## File Locations
 
-Predecessor idea: [okx-jev-futures-trading-lab.md](okx-jev-futures-trading-lab) (closed FAIL 2026-12-15; repo `C:\Users\oguz\source\repos\okx-jev-trading-lab`)
+Predecessor: https://github.com/ogu83/okx-jev-trading-lab (closed FAIL 2026-12-15)
 Original detector: https://github.com/ogu83/binancePump
-Implementation repo: not created yet.
+Implementation repo: this one.
