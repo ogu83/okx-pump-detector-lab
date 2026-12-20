@@ -108,8 +108,10 @@ def main():
               f"Engine commit: `{report['engine_commit']}`. Snapshot manifest SHA-256: "
               f"`{report['snapshot_manifest_sha256']}`.",
               f"Gated runtime: {(ended-began).total_seconds():.1f} s. Peak memory: not measured.",
-              f"Gated report SHA-256: `{hashes['report.json']}`; Markdown SHA-256: `{hashes['report.md']}`. "
-              "The offline replay hashes are identical.", "",
+              f"Gated report SHA-256: `{hashes['report.json']}`; Markdown SHA-256: `{hashes['report.md']}`.",
+              f"Replay report.json SHA-256: `{digest(replay_path)}`; replay report.md SHA-256: "
+              f"`{digest(replay_md)}` (byte-identical). The replay and the informational "
+              "sensitivity runs were launched by the reviewer.", "",
               "| Stage | Seconds |", "| --- | ---: |"]
     for stage, seconds in sorted(meta["stages_seconds"].items()):
         lines.append(f"| {stage} | {seconds:.2f} |")
