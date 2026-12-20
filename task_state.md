@@ -1,9 +1,12 @@
 # Task State
 
 ## Current task
-P3: the single development run on snapshot v2, replay and informational sensitivities (docs/coding_task/agent_prompt_7.md). Verdict is final.
+Stage 1 closed as FAIL. Stage 1d (fade v2, docs/stage-1d-proposal.md) approved by Oguz 2026-12-20; P1d code per docs/coding_task/agent_prompt_8.md.
 
 ## Done
+- [x] 2026-12-20: Oguz approved Stage 1d as written (fade on swap only, 4 cells, rollover entry d=0.03, development screen then mandatory holdout). Reviewer wrote agent_prompt_8 (Stage 1 docs close-out and P1d code, with clarifications D1 to D8 and a no-long-runs rule).
+- [x] 2026-12-20: reviewer ran the offline replay of the gated run: report.json a68f8d00...75e3c and report.md 20fea9be...7020c byte-identical. Informational slippage 0.10: all 16 cells still negative (best fade cell beats 388/1000). Slippage 0.50 run launched by the reviewer.
+- [x] 2026-12-17: P3 gated development run: Stage 1 FAIL. Selected fade L=15 theta=0.05 H=15, n=7,289, mean -0.00715, lower bound -0.00879, beats 0/1000; G2 to G6 failed; all 16 cells negative. Agent session ended before the replay and slippage runs.
 - [x] 2026-12-16: P2b reviewed PASS (60 tests). Reviewer independent trade reference matched trade_arrays on 24,720 comparisons (0 validity mismatches, max diff 1.7e-18). P3 authorized by the reviewer per SPEC section 10.
 - [x] 2026-12-16: P2b F1-F3 committed as c5da27c. Tests: 60 passed. Vectorized trades matched the scalar reference on 4,816 minute/configuration cases. Realistic synthetic month: 142.88 s; context-adjusted P3 projection 1.47 h. No real snapshot evaluated.
 - [x] 2026-12-16: P2 reviewed NOT READY (55 tests). Reviewer reproduced C5 boundary errors (3 of 3 cases wrong) and timed the baseline at 0.38 s per event per cell. C5 sharpened in SPEC (close times, records dated at their slot).
@@ -22,7 +25,7 @@ P3: the single development run on snapshot v2, replay and informational sensitiv
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Agent executes agent_prompt_7.md; reviewer verifies agent_result_7.md (replay, recompute of the selected cell where feasible) and reports the verdict to Oguz.
+Agent executes agent_prompt_8.md (no runs longer than ~10 minutes); reviewer verifies agent_result_8.md, then launches the Stage 1d development run and its replay.
 
 ## Blockers / open decisions
 - None.
