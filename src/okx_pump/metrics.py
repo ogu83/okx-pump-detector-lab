@@ -45,7 +45,7 @@ def concentration(bases, nets):
     return max(sums.values())/total if sums else 0.
 
 
-def score_events(events):
+def score_events(events, bootstrap_seed=20261215):
     if not events:
         return {"n": 0, "mean": None, "median": None, "total": 0., "hit_rate": None,
                 "lower": None, "max_concurrency": 0, "concentration": None,
@@ -64,7 +64,7 @@ def score_events(events):
     top5 = sorted(base_stats, key=lambda base: (-base_stats[base]["events"], base))[:5]
     return {"n": len(events), "mean": float(nets.mean()), "median": float(np.median(nets)),
             "total": float(nets.sum()), "hit_rate": float(np.mean(nets>0)),
-            "lower": bootstrap_lower(nets, days),
+            "lower": bootstrap_lower(nets, days, seed=bootstrap_seed),
             "max_concurrency": max_concurrency([(e["entry_time"], e["exit_time"]) for e in events]),
             "concentration": concentration([e["inst_id"].split("-USDT")[0] for e in events], nets),
             "top_base": top_base,

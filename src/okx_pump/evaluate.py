@@ -230,10 +230,21 @@ def main():
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--n-usdt", type=int, default=1000)
+    parser.add_argument("--stage", choices=("1", "1d"), default="1",
+                        help="Stage 1 runs the 16-cell grid; 1d runs the four swap-only fade cells")
     parser.add_argument("--info-n", type=int, choices=(10_000, 100_000), action="append", default=[])
     parser.add_argument("--info-slippage", type=float, choices=(.10, .50), action="append", default=[])
     parser.add_argument("--info-only", action="store_true", help="skip the already completed gated run")
+    parser.add_argument("--months", type=str, default=None,
+                        help="comma-separated YYYY-MM months to evaluate (timing only); default all")
     args = parser.parse_args()
+    if args.stage == "1d":
+        if args.info_n or args.info_slippage or args.info_only:
+            parser.error("--stage 1d has no informational sensitivities")
+        from .evaluate_1d import run_1d
+        run_1d(args.snapshot, args.out, args.n_usdt,
+               months=args.months.split(",") if args.months else None)
+        return
     if args.n_usdt != 1000:
         parser.error("the gated run requires --n-usdt 1000; use --info-n for sensitivity")
     if not args.info_only:

@@ -6,6 +6,9 @@ from .bars import MINUTE
 
 FUNDING_INTERVAL = 8 * 3_600_000
 FEES = {"spot": .001, "swap": .0005}
+# Stage 1d rollover entry constants (docs/stage-1d-proposal.md, D1/D2).
+ROLLOVER_D = 0.03
+ROLLOVER_WINDOW_MINUTES = 60
 
 
 def slippage(high, low, close, factor=.25):
@@ -35,10 +38,11 @@ def funding_credit(entry_time, exit_time, times, rates, direction):
     return total if direction == "short" else -total
 
 
-def execute(series, index, H, direction, venue, funding_times=None, funding_rates=None,
-            factor=.25, end=None):
-    entry = index+1
-    if entry >= len(series.times) or series.times[entry] != series.times[index]+MINUTE:
+def _fill_from_entry(series, signal_time, entry, H, direction, venue, funding_times,
+                     funding_rates, factor, end):
+    """Entry at the close of bar `entry` (the bar one minute after the reference bar),
+    exit at the close of bar entry+H, with the same drop rules as execute."""
+    if entry >= len(series.times) or series.times[entry] != series.times[entry-1]+MINUTE:
         return None, "missing_entry"
     intended = series.times[entry] + H*MINUTE
     if end is not None and intended+MINUTE >= end:
@@ -63,9 +67,45 @@ def execute(series, index, H, direction, venue, funding_times=None, funding_rate
     se = slippage(series.high[entry], series.low[entry], series.close[entry], factor)
     sx = slippage(series.high[exit_index], series.low[exit_index], series.close[exit_index], factor)
     net = trade_net(series.close[entry], series.close[exit_index], se, sx, direction, venue, funding)
-    return {"signal_time": int(series.times[index]+MINUTE), "entry_time": int(series.times[entry]+MINUTE),
+    return {"signal_time": int(signal_time), "entry_time": int(series.times[entry]+MINUTE),
             "exit_time": int(series.times[exit_index]+MINUTE), "inst_id": series.inst_id,
             "net": net}, None
+
+
+def execute(series, index, H, direction, venue, funding_times=None, funding_rates=None,
+            factor=.25, end=None):
+    return _fill_from_entry(series, series.times[index]+MINUTE, index+1, H, direction, venue,
+                            funding_times, funding_rates, factor, end)
+
+
+def rollover_trigger(series, index, d=ROLLOVER_D, window_minutes=ROLLOVER_WINDOW_MINUTES):
+    """Stage 1d (D1/D2): find the first bar k in (t, t+window_minutes] whose close is at or
+    below the running peak high over bars t..k times (1-d). Returns (outcome, k) where outcome
+    is 'trigger', 'gap' (a broken gap lies between t and the trigger bar) or 'no_trigger'."""
+    limit = series.times[index] + window_minutes*MINUTE
+    peak = series.high[index]
+    k = index + 1
+    while k < len(series.times) and series.times[k] <= limit:
+        if series.broken[k]:
+            return "gap", None
+        if series.high[k] > peak:
+            peak = series.high[k]
+        if series.close[k] <= peak*(1-d):
+            return "trigger", k
+        k += 1
+    return "no_trigger", None
+
+
+def execute_rollover(series, index, H, direction, venue, funding_times=None, funding_rates=None,
+                     factor=.25, end=None, d=ROLLOVER_D):
+    """Stage 1d (D1-D4): rollover entry after the peak; no trade on a gap or no trigger."""
+    outcome, k = rollover_trigger(series, index, d)
+    if outcome == "gap":
+        return None, "rollover_gap"
+    if outcome == "no_trigger":
+        return None, "no_trigger"
+    return _fill_from_entry(series, series.times[index]+MINUTE, k+1, H, direction, venue,
+                            funding_times, funding_rates, factor, end)
 
 
 def trade_arrays(series, H, direction, venue, funding_times=None, funding_rates=None,
