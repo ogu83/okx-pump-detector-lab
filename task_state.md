@@ -1,9 +1,10 @@
 # Task State
 
 ## Current task
-Stage 1 closed as FAIL. Stage 1d (fade v2, docs/stage-1d-proposal.md) approved by Oguz 2026-12-20; P1d code per docs/coding_task/agent_prompt_8.md.
+Stage 1 closed as FAIL. Stage 1d (fade v2, docs/stage-1d-proposal.md) approved by Oguz 2026-12-20; P1d code per docs/coding_task/agent_prompt_8.md. P1d code and docs committed (see Done); next step is the reviewer launches the 1d development run.
 
 ## Done
+- [x] 2026-12-20: P1d committed. Stage 1 close-out: all hashes in runs/p3-dev/hashes*.json and the replay hashes verified; docs/stage-1-result.md written by the extended scripts/report_stage1.py (replay hash + reviewer-launched note added). Stage 1d code: rollover entry in `trades` (immediate path byte-identical; 75 tests pass), `evaluate_1d.py` (`--stage 1d`, swap-only fade, 4 cells, D8 seeds, replay-clean report/hashes/run-metadata split), synthetic end-to-end test with a known answer. One-month timing (2022-05 and 2021-11): ~15-20 s per swap month, ~6.3 GB peak working set; full 22-month swap run projected well under 10 minutes.
 - [x] 2026-12-20: Oguz approved Stage 1d as written (fade on swap only, 4 cells, rollover entry d=0.03, development screen then mandatory holdout). Reviewer wrote agent_prompt_8 (Stage 1 docs close-out and P1d code, with clarifications D1 to D8 and a no-long-runs rule).
 - [x] 2026-12-20: reviewer ran the offline replay of the gated run: report.json a68f8d00...75e3c and report.md 20fea9be...7020c byte-identical. Informational slippage 0.10: all 16 cells still negative (best fade cell beats 388/1000). Slippage 0.50 run launched by the reviewer.
 - [x] 2026-12-17: P3 gated development run: Stage 1 FAIL. Selected fade L=15 theta=0.05 H=15, n=7,289, mean -0.00715, lower bound -0.00879, beats 0/1000; G2 to G6 failed; all 16 cells negative. Agent session ended before the replay and slippage runs.
@@ -25,7 +26,7 @@ Stage 1 closed as FAIL. Stage 1d (fade v2, docs/stage-1d-proposal.md) approved b
 - [x] 2026-12-15: repo created, IDEA.md, CLAUDE.md, SPEC.md draft (reviewer).
 
 ## Next step
-Agent executes agent_prompt_8.md (no runs longer than ~10 minutes); reviewer verifies agent_result_8.md, then launches the Stage 1d development run and its replay.
+Reviewer verifies agent_result_8.md, then launches the Stage 1d development run and its replay.
 
 ## Blockers / open decisions
 - None.
